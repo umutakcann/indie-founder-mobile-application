@@ -951,3 +951,16 @@
 .modal-scroll { max-height: 620px; }
 .title-cta:hover { scale: 1.02 1.02; }
 .title-cta:active { scale: 0.96 0.96; }
+
+/* ---- Phones and tablets (class set by MobileLayout.cs): finger-size targets and slightly larger small print. Desktop is not affected. */
+.os-mobile .btn { height: 50px; font-size: 16px; }
+.os-mobile .btn--small { height: 46px; font-size: 15px; }
+.os-mobile .win-btn { width: 56px; height: 56px; }
+.os-mobile .win-btn-ico { width: 28px; height: 28px; }
+.os-mobile .speed-btn { width: 52px; height: 56px; }
+.os-mobile .round-btn { width: 58px; height: 58px; }
+.os-mobile .title-link { font-size: 17px; padding: 12px 20px; }
+.os-mobile .set-vol { height: 50px; }
+.os-mobile .win-sub { font-size: 14px; }
+.os-mobile .hud-left { top: 107px; }
+.os-mobile .dock-app:hover { translate: 0 0; }

@@ -7,7 +7,9 @@ namespace IndieFounder.ThreeD.EditorTools {
  /// <summary>Mobile builds. iOS: Unity on Windows can only export an Xcode project; it must be opened and signed on a Mac (Xcode) to run on an iPhone.
  /// Writes a short report to Builds/ios_build_report.txt so the result can be checked without the editor.</summary>
  public static class BuildMobile {
-  public const string Version = "0.20.0"; public const int Build = 30;
+  public const string Version = "0.20.0"; public const int Build = 31;
+  /// <summary>Oldest iOS the game opens on (iPhone 8 and later). 16.0 is the lowest the Unity 6000.7 editor accepts, and Burst code is compiled for it; the Xcode or SDK version used on the Mac does not raise it.</summary>
+  public const string MinIOS = "16.0";
   static void Common() {
    PlayerSettings.productName = "Indie Founder 3D";
    PlayerSettings.companyName = "Mighthawk Studios";
@@ -41,7 +43,8 @@ namespace IndieFounder.ThreeD.EditorTools {
    Common();
    PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, "com.mighthawk.indiefounder3d");
    PlayerSettings.iOS.buildNumber = Build.ToString();
-   PlayerSettings.iOS.targetOSVersionString = "15.0";
+   PlayerSettings.iOS.targetOSVersionString = MinIOS;
+   PlayerSettings.iOS.deferSystemGesturesMode = UnityEngine.iOS.SystemGestureDeferMode.BottomEdge; // the dock sits at the bottom: the first swipe there must not leave the game
    PlayerSettings.iOS.targetDevice = iOSTargetDevice.iPhoneAndiPad;
    PlayerSettings.iOS.sdkVersion = iOSSdkVersion.DeviceSDK;
    PlayerSettings.iOS.requiresFullScreen = true;
@@ -61,6 +64,27 @@ namespace IndieFounder.ThreeD.EditorTools {
    foreach (var st in report.steps) foreach (var m in st.messages) if (m.type == LogType.Error || m.type == LogType.Exception) sb.AppendLine("ERR " + st.name + ": " + m.content);
    File.WriteAllText(Path.Combine(root, "ios_build_report.txt"), sb.ToString());
    Debug.Log("[BuildMobile] iOS " + report.summary.result + " → " + outDir);
+  }
+  /// <summary>Android test build (IL2CPP, ARM64, signed with the debug key; a store release needs its own keystore). Report: Builds/android_build_report.txt.</summary>
+  [MenuItem("Indie Founder 3D/Build Android (APK)")]
+  public static void BuildAndroid() {
+   Common();
+   PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.mighthawk.indiefounder3d");
+   PlayerSettings.Android.bundleVersionCode = Build;
+   PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
+   PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+   EditorUserBuildSettings.buildAppBundle = false;
+   var root = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Builds"));
+   var outDir = Path.Combine(root, "Android"); Directory.CreateDirectory(outDir);
+   var scenes = System.Array.ConvertAll(EditorBuildSettings.scenes, s => s.path);
+   var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = scenes, target = BuildTarget.Android, targetGroup = BuildTargetGroup.Android, locationPathName = Path.Combine(outDir, "IndieFounder3D.apk"), options = BuildOptions.None });
+   var sb = new System.Text.StringBuilder();
+   sb.AppendLine("result=" + report.summary.result);
+   sb.AppendLine("errors=" + report.summary.totalErrors + " warnings=" + report.summary.totalWarnings);
+   sb.AppendLine("version=" + Version + " (" + Build + ")");
+   foreach (var st in report.steps) foreach (var m in st.messages) if (m.type == LogType.Error || m.type == LogType.Exception) sb.AppendLine("ERR " + st.name + ": " + m.content);
+   File.WriteAllText(Path.Combine(root, "android_build_report.txt"), sb.ToString());
+   Debug.Log("[BuildMobile] Android " + report.summary.result + " → " + outDir);
   }
  }
 }

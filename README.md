@@ -9,7 +9,7 @@ Tek bir dizüstü bilgisayar ve küçük bir odayla başlayıp kendi oyun stüdy
 | | |
 |---|---|
 | Tür | Şirket / stüdyo yönetim simülasyonu |
-| Platformlar | Windows, Android |
+| Platformlar | Windows, Android 8.0+, iOS 16.0+ (iPhone ve iPad) |
 | Motor | Unity 6000.7.1f1 (URP, UI Toolkit) |
 | Diller | Türkçe, İngilizce |
 | Sürüm | v0.20.0 |

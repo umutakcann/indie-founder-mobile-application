@@ -1,5 +1,15 @@
 # Değişiklik Günlüğü
 
+## v0.20.0 (Build 31) — 22.12.2026 — Telefon ve tablet
+### Eklendi
+- `MobileLayout`: telefonda üst bar, dock, pencereler, bildirimler ve Oda Düzenleyici çentiğin / Dynamic Island'ın ve alt çizginin dışında kalır; arka plan tam ekran sürer. Masaüstünde hiçbir şey değişmez.
+- Dokunmatikte daha büyük düğmeler (USS sınıfı `os-mobile`): düğmeler 50, küçükler 46, pencere kapatma 56, yuvarlak düğmeler 58 birim.
+- Menü **Indie Founder 3D → Build Android (APK)**. iOS çıktısını tamamlayan `IosPostBuild` (bütün hedeflerde aynı en düşük iOS sürümü, şifreleme beyanı).
+- 4 yeni test: `S23MobileTests` (toplam 147/147).
+### Değişti
+- En düşük iOS sürümü **16.0** (iPhone 8 ve sonrası); Unity 6000.7'nin kabul ettiği en düşük değer. Alt kenardan ilk kaydırma oyundan çıkarmaz.
+- Dokunmatikte "üzerine gelme" sesi çalmaz (tıklama sesiyle üst üste biniyordu).
+- Android paket adı `com.mighthawk.indiefounder3d`, sürüm kodu 31.
 ## v0.20.0 (Build 30) — 21.12.2026 — Mahalle ve kendi temanız
 ### Eklendi
 - Oyun ekranı arka planı: stüdyo, gündüz bir mahallede köşe başında bir ev. Pencerenin arkasından cadde geçer, arabalar akar; karşıda evler, ağaçlar, sokak lambaları, bahçe çiti, posta kutusu ve çiçekler.

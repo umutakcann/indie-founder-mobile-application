@@ -42,14 +42,14 @@ namespace IndieFounder.ThreeD.OS {
    var go = new GameObject("Founder OS UI"); go.SetActive(false); go.transform.SetParent(transform, false);
    var doc = go.AddComponent<UIDocument>(); doc.panelSettings = ps; go.SetActive(true);
    voice = gameObject.AddComponent<AudioSource>(); voice.playOnAwake = false; GameAudio.Create(transform, voice);
-   root = doc.rootVisualElement; root.AddToClassList("os-root"); root.pickingMode = PickingMode.Ignore;
+   root = doc.rootVisualElement; root.AddToClassList("os-root"); root.pickingMode = PickingMode.Ignore; mobile = new MobileLayout(root);
    sheet = Resources.Load<StyleSheet>("FounderOS/FounderOS"); if (sheet != null) root.styleSheets.Add(sheet); else Debug.LogWarning("[FounderOS] FounderOS.uss missing");
    if (regular != null) root.style.unityFontDefinition = new StyleFontDefinition(regular);
    UITheme.Changed += Restyle;
    world = new WorldBubbles(this, root);
    // S17 UI sounds: a soft click on press and a tiny tick when the pointer moves onto something pressable
    root.RegisterCallback<PointerDownEvent>(e => { if (Pressable(e.target as VisualElement) != null) Sfx.Click(); }, TrickleDown.TrickleDown);
-   root.RegisterCallback<PointerOverEvent>(e => { var p = Pressable(e.target as VisualElement); if (p != null && p != hovered && Time.unscaledTime - hoverAt > .06f) { hoverAt = Time.unscaledTime; Sfx.Hover(); } hovered = p; }, TrickleDown.TrickleDown);
+   root.RegisterCallback<PointerOverEvent>(e => { var p = Pressable(e.target as VisualElement); if (p != null && p != hovered && !MobileLayout.Active && Time.unscaledTime - hoverAt > .06f) { hoverAt = Time.unscaledTime; Sfx.Hover(); } hovered = p; }, TrickleDown.TrickleDown);
    Game.OnAchievement = a => Sfx.Success();
    hud = UI.E(root, "hud"); hud.pickingMode = PickingMode.Ignore;
    BuildStudioCard(); BuildChips();
@@ -66,7 +66,7 @@ namespace IndieFounder.ThreeD.OS {
    overlay = new VisualElement(); overlay.AddToClassList("overlay"); overlay.pickingMode = PickingMode.Ignore; root.Add(overlay);
    tutorial = new Tutorial(this, left); release = new ReleaseCard(this, overlay); title = new TitleScreen(this); intro = new IntroScene(this);
   }
-  VisualElement hovered, mailDot; float hoverAt;
+  VisualElement hovered, mailDot; float hoverAt; MobileLayout mobile;
   static readonly string[] PressClasses = { "dock-app", "chip", "speed-btn", "title-card", "studio", "pick-chip", "nav-item" };
   static VisualElement Pressable(VisualElement e) {
    for (int i = 0; e != null && i < 6; e = e.parent, i++) { if (e is Button) return e; foreach (var c in PressClasses) if (e.ClassListContains(c)) return e; }
@@ -231,7 +231,7 @@ namespace IndieFounder.ThreeD.OS {
 
   // ---------------- per-frame
   void Update() {
-   if (root == null) return; var g = Host.Game;
+   if (root == null) return; mobile.Live(); var g = Host.Game;
    if (Host.InTitle) { hud.style.display = DisplayStyle.None; world.Root.style.display = DisplayStyle.None; setup.Hide(); tutorial.Hide(); intro.Hide(); release.Hide(); title.Show(overlay); return; }
    title.Hide();
    bool setupMode = g == null;
