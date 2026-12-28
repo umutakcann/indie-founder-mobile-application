@@ -37,7 +37,7 @@ namespace IndieFounder {
    var f = Furn3D.Get(s.id); var c = Furn3D.SceneLayout.First(p => p.id == s.id); int rot = Mod4(c.rot + (int)Math.Round(Turn(s.yaw - BaseYaw[s.id]) / 90)); bool odd = rot % 2 == 1;
    f.w = Cells(f.w, odd ? s.sizeZ : s.sizeX); f.d = Cells(f.d, odd ? s.sizeX : s.sizeZ);
    var (cx, cz) = Cell(f, rot, s.x, s.z); var (mx, mz) = FurnGrid.Center(f, cx, cz, rot);
-   return new SceneHome { cx = cx, cz = cz, rot = rot, dx = s.pivotX - mx, dz = s.pivotZ - mz, mark = Mark(s.x, s.z, s.yaw, s.sizeX, s.sizeZ) };
+   return new SceneHome { cx = cx, cz = cz, rot = rot, dx = s.pivotX - mx, dz = s.pivotZ - mz, mark = Mark(s.x, s.z, s.yaw, s.sizeX, s.sizeZ, cx, cz, rot) };
   }
   /// <summary>Footprint side in cells for a measured length. The hand-written size stays unless the object clearly outgrew (or no longer fills) it.</summary>
   public static int Cells(int written, float metres) { if (metres <= 0) return written; float c = metres / FurnGrid.Cell; return Math.Abs(c - written) < .75f ? written : Math.Max(1, (int)Math.Ceiling(c - .25f)); }
@@ -51,10 +51,12 @@ namespace IndieFounder {
 
   // ---- the trace in the save
   static string Mark(params float[] v) => string.Join(";", v.Select(x => x.ToString("0.###", CultureInfo.InvariantCulture)));
-  static string StationMark => Mark(Station.x, Station.z, Station.yaw, Station.scale, 0);
-  /// <summary>Same place, turn and size? (x; z; turn; size; size)</summary>
+  static string StationMark => Mark(Station.x, Station.z, Station.yaw, Station.scale, 0, stationDesk.cx, stationDesk.cz, stationDesk.rot);
+  /// <summary>Still in the home cell its trace was written for? A nudge too small to count as an edit can still tip the home into the next cell; such a piece goes along.</summary>
+  static bool AtOldHome(Placed3D p) { var v = (p.mark ?? "").Split(';'); return v.Length == 8 && int.TryParse(v[5], out int cx) && int.TryParse(v[6], out int cz) && int.TryParse(v[7], out int r) && At(p, cx, cz, r); }
+  /// <summary>Same place, turn and size? (x; z; turn; size; size; then the home cell, which is not compared)</summary>
   public static bool SameMark(string a, string b) {
-   var p = (a ?? "").Split(';'); var q = (b ?? "").Split(';'); if (p.Length != 5 || q.Length != 5) return a == b;
+   var p = (a ?? "").Split(';'); var q = (b ?? "").Split(';'); if (p.Length < 5 || q.Length < 5) return a == b;
    for (int i = 0; i < 5; i++) {
     if (!float.TryParse(p[i], NumberStyles.Float, CultureInfo.InvariantCulture, out float x) || !float.TryParse(q[i], NumberStyles.Float, CultureInfo.InvariantCulture, out float y)) return false;
     if (i == 2 ? Math.Abs(Turn(x - y)) > TurnTol : Math.Abs(x - y) > (i < 2 ? MoveTol : SizeTol)) return false;
@@ -81,7 +83,7 @@ namespace IndieFounder {
    foreach (var c in Furn3D.SceneLayout) {
     var h = Home(c.id); if (h == null) { s.placed3d.RemoveAll(o => o.id == c.id); s.stored3d.RemoveAll(o => o.id == c.id); continue; } // deleted in the scene: no invisible footprint is left behind
     var p = Furn3D.Owned(s).FirstOrDefault(o => o.id == c.id); bool wins = p == null; if (wins) p = c.Copy();
-    else if (Active) wins = !string.IsNullOrEmpty(p.mark) ? !SameMark(p.mark, h.mark) : Edited(c, h) || s.placed3d.Contains(p) && At(p, c.cx, c.cz, c.rot); // no trace yet (older save): compare with the cells written in code
+    else if (Active) wins = !string.IsNullOrEmpty(p.mark) ? !SameMark(p.mark, h.mark) || s.placed3d.Contains(p) && AtOldHome(p) : Edited(c, h) || s.placed3d.Contains(p) && At(p, c.cx, c.cz, c.rot); // no trace yet (older save): compare with the cells written in code
     if (wins) GoHome(s, p); if (Active) p.mark = h.mark;
    }
   }
@@ -94,7 +96,7 @@ namespace IndieFounder {
   public static void SyncStation(SaveData s, bool first) {
    if (Station == null) return; var desks = Furn3D.Owned(s).Where(p => p.gift && p.id == "desk_wood").ToList(); var desk = desks.FirstOrDefault(p => !string.IsNullOrEmpty(p.mark)) ?? desks.FirstOrDefault(); if (desk == null) return;
    bool placed = s.placed3d.Contains(desk), isDefault = Math.Abs(Station.x + 2.5f) < MoveTol && Math.Abs(Station.z + 2.25f) < MoveTol && Math.Abs(Turn(Station.yaw - 270)) < TurnTol;
-   bool wins = first || (!string.IsNullOrEmpty(desk.mark) ? !SameMark(desk.mark, StationMark) : !isDefault); desk.mark = StationMark; if (!wins) return;
+   bool wins = first || (!string.IsNullOrEmpty(desk.mark) ? !SameMark(desk.mark, StationMark) || placed && AtOldHome(desk) : !isDefault); desk.mark = StationMark; if (!wins) return;
    var seat = Stations.Find(s.placed3d).FirstOrDefault(x => x.desk == desk && x.seat != null && x.seat.gift)?.seat ?? s.stored3d.FirstOrDefault(p => p.gift && p.id == "chair_office") ?? s.placed3d.FirstOrDefault(p => p.gift && p.id == "chair_office");
    var pc = placed ? null : s.stored3d.FirstOrDefault(p => p.gift && p.id == "pc_starter");
    GoHome(s, desk, stationDesk.cx, stationDesk.cz, stationDesk.rot); if (seat != null) GoHome(s, seat, stationSeat.cx, stationSeat.cz, stationSeat.rot);

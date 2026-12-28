@@ -6,6 +6,7 @@ namespace IndieFounder.ThreeD.EditorTools {
  public static class StarterDeskPoint {
   [MenuItem("Indie Founder 3D/Add Starter Desk Point")]
   public static void Run() {
+   if (Application.isPlaying) { EditorUtility.DisplayDialog("Starter Desk Point", "Önce Play'den çık; Play sırasında eklenen nokta kaybolur.", "OK"); return; }
    var office = Object.FindFirstObjectByType<OfficeRoot>();
    if (office == null) { EditorUtility.DisplayDialog("Starter Desk Point", "Sahnede Office (OfficeRoot) yok. Önce S05 sahnesini aç.", "OK"); return; }
    if (office.starterDesk == null) {

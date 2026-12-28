@@ -371,6 +371,7 @@ namespace IndieFounder {
    "swim" => "Go to the pool", "update" => "Update one of your games", "hire" => "Hire an employee", _ => "Play for 5 minutes" };
   public void EnsureGoals() {
    var today = TodayStr(); if (S.daily != null && !NewDay(S.daily.date)) return;
+   if (S.daily != null) for (int i = 0; i < S.daily.tasks.Count; i++) ClaimGoal(i); // finished but not collected yesterday: paid, not lost
    var prev = S.daily; int streak = prev != null && prev.allClaimed && DayDiff(prev.date, today) == 1 ? prev.streak : (prev != null && DayDiff(prev.date, today) == 0 ? prev.streak : 0);
    var r = Seed(long.Parse(today.Replace("-", "")) + CompanyNum(3));
    // S25: 5 tasks a day, 2 easy, 2 medium, 1 hard

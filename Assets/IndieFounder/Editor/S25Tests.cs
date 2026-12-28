@@ -86,5 +86,9 @@ namespace IndieFounder.ThreeD.EditorTests {
    var j = JsonUtility.ToJson(Fresh().S); foreach (var f in new[] { "orders", "gig", "clockBack" }) { Assert.IsTrue(j.Contains("\"" + f + "\":")); j = j.Replace("\"" + f + "\":", "\"x_" + f + "\":"); }
    var g = new Game(Game.FromJson(j)); Assert.AreEqual(4, g.S.version); Assert.IsNotNull(g.S.orders); Assert.IsNotNull(g.S.gig); g.Tick(1); Assert.IsTrue(g.StartGig());
   }
+  [Test] public void FinishedTask_IsPaidAtMidnight_Once() {
+   var g = Fresh(); g.EnsureGoals(); var t = g.S.daily.tasks[0]; t.prog = t.target; int pay = g.GoalPay(t); g.S.daily.date = Day(-1); double c = g.S.cash;
+   g.EnsureGoals(); Assert.AreEqual(pay, g.S.cash - c, .001); Assert.AreEqual(Game.TodayStr(), g.S.daily.date); c = g.S.cash; g.EnsureGoals(); Assert.AreEqual(0, g.S.cash - c, .001);
+  }
  }
 }

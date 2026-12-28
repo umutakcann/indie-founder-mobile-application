@@ -98,5 +98,14 @@ namespace IndieFounder.ThreeD.EditorTests {
   [Test] public void PlayersDeskPlace_StaysWhenTheMarkerIsUntouched() {
    var at = new StationSpot { x = -2.5f, z = -2.25f, yaw = 270 }; var g = Play(Room(), null, at); Assert.IsTrue(g.Store3D(Gift(g, "desk_wood").uid)); g = Play(Room(), g, at); Assert.IsNull(Gift(g, "desk_wood")); Assert.AreEqual(1, g.S.stored3d.Count(p => p.gift && p.id == "desk_wood"));
   }
+  // a nudge below the tolerance that crosses a cell border (found by the tester)
+  [Test] public void TinyNudge_NeverJumpsACell() {
+   var l = Room(); S(l, "sc_table").pivotX = S(l, "sc_table").x = 1.26f; var g = Play(l); l = Room(); S(l, "sc_table").pivotX = S(l, "sc_table").x = 1.245f; g = Play(l, g); InPlace(g, l, "sc_table"); g = Play(l, g); InPlace(g, l, "sc_table");
+   l = Room(); S(l, "sc_table").yaw = 44.6f; g = Play(l); l = Room(); S(l, "sc_table").yaw = 45.4f; g = Play(l, g); InPlace(g, l, "sc_table");
+  }
+  [Test] public void TinyNudge_LeavesThePlayersPlaceAndInventory() {
+   var l = Room(); S(l, "sc_table").pivotX = S(l, "sc_table").x = 1.26f; var g = Play(l); PlayerMoves(g, "sc_table", 6, 1); Assert.IsTrue(g.Store3D(P(g, "sc_couch").uid));
+   l = Room(); S(l, "sc_table").pivotX = S(l, "sc_table").x = 1.245f; g = Play(l, g); Assert.AreEqual((6, 1), (P(g, "sc_table").cx, P(g, "sc_table").cz)); Assert.IsNull(P(g, "sc_couch"));
+  }
  }
 }
