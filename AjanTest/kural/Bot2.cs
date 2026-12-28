@@ -4,7 +4,7 @@ static class IfBot2{
  static void Adopt(SaveData s){ // Foundation.Attach + AdoptScene ile ayni cagri sirasi (Foundation.cs:38-55)
   bool first=!s.placed3d.Any(p=>p.id.StartsWith("sc_"))&&!s.stored3d.Any(p=>p.id.StartsWith("sc_"));
   if(first)foreach(var p in s.placed3d.Where(p=>p.gift).ToList()){s.placed3d.Remove(p);p.parent="";s.stored3d.Add(p);}
-  Furn3D.AddScenePieces(s);Furn3D.PlaceStoredStations(s);Furn3D.SyncDecor(s);}
+  Furn3D.AdoptScene(s);Furn3D.PlaceStoredStations(s);Furn3D.SyncDecor(s);}
  public static void Run(){
   { var g=IfBot.New();g.S.placed3d.RemoveAll(p=>p.id.StartsWith("st_"));Adopt(g.S);var e=new RoomEditSession(g);foreach(var p in e.Placed.Where(p=>p.gift&&p.parent=="").ToList())e.Store(p.uid);var why=e.Commit();int before=g.S.placed3d.Count(p=>p.gift);
     var d=Game.FromJson(JsonUtility.ToJson(g.S));Furn3D.AdoptScene(d);T("depoya kaldirilan bedava masa yeniden acilista depoda kalir",d.placed3d.Count(p=>p.gift)==before,$"once odada={before} acilinca odada={d.placed3d.Count(p=>p.gift)} commit={why}");}

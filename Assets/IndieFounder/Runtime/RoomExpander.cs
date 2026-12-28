@@ -17,9 +17,11 @@ namespace IndieFounder.ThreeD {
   public Vector3 Center => new Vector3(Ex * .5f, 0, Ez * .5f);
   public Vector2 Size => new Vector2(6 + Ex, 6 + Ez);
 
-  public void Capture(Transform officeRoot) {
+  /// <param name="furniture">S26: scene pieces driven by <see cref="FurniturePanel"/>; they keep their cell when the room grows.</param>
+  public void Capture(Transform officeRoot, HashSet<Transform> furniture = null) {
    room = officeRoot; if (room == null) return;
    foreach (Transform t in room) {
+    if (furniture != null && furniture.Contains(t)) continue;
     var r = t.GetComponent<Renderer>(); if (r == null) continue; var b = r.bounds;
     if (t.name == "Oak plank") { if (plank == null) plank = t.gameObject; continue; }
     bool floor = t.name == "Foundation";
@@ -32,6 +34,7 @@ namespace IndieFounder.ThreeD {
    }
    // Props that are scene roots (prefabs dropped next to the room) and the garden behind the window.
    foreach (var go in room.gameObject.scene.GetRootGameObjects()) {
+    if (furniture != null && furniture.Contains(go.transform)) continue;
     if (go.transform == room || go.GetComponentInChildren<Camera>() != null || go.GetComponentInChildren<Light>() != null) continue;
     if (go.GetComponentInChildren<Animator>() != null) continue;
     if (go.GetComponent<WestWall>() != null || go.GetComponentInChildren<NeighborhoodPiece>(true) != null) continue; // S20: they follow the room themselves

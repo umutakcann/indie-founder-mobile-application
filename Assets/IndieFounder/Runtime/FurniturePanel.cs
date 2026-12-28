@@ -7,7 +7,7 @@ namespace IndieFounder.ThreeD {
  /// Rules live in <see cref="RoomRules"/>; edits go through <see cref="RoomEditSession"/>. UI lives in Founder OS.</summary>
  public class FurniturePanel {
   readonly Dictionary<string, (GameObject go, string key)> live = new Dictionary<string, (GameObject, string)>();
-  class SceneHome { public Transform t; public Vector3 pos; public Quaternion rot; public Vector3 center; public int homeRot; }
+  class SceneHome { public Transform t; public Vector3 pos; public Quaternion rot; }
   readonly Dictionary<string, SceneHome> scene = new Dictionary<string, SceneHome>();
   Transform root, ghost, ghostPlate, zones, selPlate, grid; string ghostKey = "";
   static readonly Color Ok = new Color(.20f, .78f, .55f), Bad = new Color(.92f, .36f, .36f), Zone = new Color(.55f, .2f, .2f), Sel = new Color(.42f, .36f, .91f);
@@ -45,7 +45,7 @@ namespace IndieFounder.ThreeD {
     if (Ghost == GhostKind.Drag && p.uid == GhostUid) hidden = true;
     string pk = f.layer == FLayer.Surface && keys.TryGetValue(p.parent, out var k0) ? k0 : "";
     string key = p.id + ":" + p.cx + "," + p.cz + "," + p.rot + "," + p.style + "," + p.parent + "," + p.slot + "|" + pk; keys[p.uid] = key;
-    if (f.scene != null) { var h = Adopt(f); if (h != null) { sceneOn.Add(f.id); h.t.gameObject.SetActive(!hidden); PoseScene(h, f, p); Tag(h.t.gameObject, p.uid); } continue; }
+    if (f.scene != null) { if (scene.TryGetValue(f.id, out var h) && h.t != null) { sceneOn.Add(f.id); h.t.gameObject.SetActive(!hidden); PoseScene(h, p); Tag(h.t.gameObject, p.uid); } continue; }
     seen.Add(p.uid);
     if (live.TryGetValue(p.uid, out var e) && e.key == key && e.go != null) { if (e.go.activeSelf == hidden) e.go.SetActive(!hidden); continue; }
     if (e.go != null) Object.Destroy(e.go);
@@ -67,14 +67,13 @@ namespace IndieFounder.ThreeD {
    if (f.layer == FLayer.Surface) {
     var desk = list.FirstOrDefault(o => o.uid == p.parent); var df = desk != null ? Furn3D.Get(desk.id) : null;
     if (df == null) { t.position = new Vector3(0, -50, 0); return; }
-    var (x, z) = FurnGrid.Center(df, desk.cx, desk.cz, desk.rot); var rot = Quaternion.Euler(0, desk.rot * 90, 0);
+    var (x, z, yaw, k) = SceneRules.Pose(df, desk); var rot = Quaternion.Euler(0, yaw, 0);
     float wM = df.w * FurnGrid.Cell;
     float sx = df.pc ? ((p.slot + 1.5f) / (df.slots + 1) - .5f) * wM * .8f : ((p.slot + .5f) / Mathf.Max(1, df.slots) - .5f) * wM * .75f; // a built-in PC keeps the middle
-    t.position = new Vector3(x, 0, z) + rot * new Vector3(sx, RoomRules.DeskTop, .08f); t.rotation = rot; return;
+    t.position = new Vector3(x, 0, z) + rot * new Vector3(sx, RoomRules.DeskTop, .08f) * k; t.rotation = rot; if (p.gift) t.localScale = Vector3.one * k; return;
    }
-   Pose(t, f, p.cx, p.cz, p.rot);
+   var (px, pz, turn, size) = SceneRules.Pose(f, p); t.position = new Vector3(px, 0, pz); t.rotation = Quaternion.Euler(0, turn, 0); t.localScale = Vector3.one * size;
   }
-  static void Pose(Transform t, FurnDef f, int cx, int cz, int rot) { var (x, z) = FurnGrid.Center(f, cx, cz, rot); t.position = new Vector3(x, 0, z); t.rotation = Quaternion.Euler(0, rot * 90, 0); }
   static void Tag(GameObject go, string uid) {
    var tag = go.GetComponent<FurnTag>() ?? go.AddComponent<FurnTag>(); tag.uid = uid;
    if (go.GetComponentInChildren<Collider>(true) == null) {
@@ -93,17 +92,24 @@ namespace IndieFounder.ThreeD {
    }
   }
   // ---- hand-made scene pieces
-  SceneHome Adopt(FurnDef f) {
-   if (scene.TryGetValue(f.id, out var h)) return h.t != null ? h : null;
-   Transform t = null; var parts = f.scene.Split('/');
-   foreach (var r in UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects()) { if (r.name != parts[0]) continue; t = r.transform; for (int i = 1; i < parts.Length && t != null; i++) t = t.Find(parts[i]); if (t != null) break; }
-   if (t == null) { scene[f.id] = new SceneHome(); return null; }
-   var home = Furn3D.SceneLayout.First(p => p.id == f.id); var (x, z) = FurnGrid.Center(f, home.cx, home.cz, home.rot);
-   h = new SceneHome { t = t, pos = t.position, rot = t.rotation, center = new Vector3(x, 0, z), homeRot = home.rot }; scene[f.id] = h; return h;
+  /// <summary>S26: measures the scene before anything moves (call first when Play starts). These numbers, not code, are the homes of the pieces.
+  /// Returns the pieces, so the room growth leaves them to this class. A piece that is deleted or switched off in the scene stays away.</summary>
+  public HashSet<Transform> CaptureScene(OfficeRoot office) {
+   scene.Clear(); var spots = new List<SceneSpot>(); var own = new HashSet<Transform>();
+   foreach (var f in Furn3D.All) {
+    if (f.scene == null) continue; Transform t = null; var parts = f.scene.Split('/');
+    foreach (var r in office.gameObject.scene.GetRootGameObjects()) { if (r.name != parts[0]) continue; t = r.transform; for (int i = 1; i < parts.Length && t != null; i++) t = t.Find(parts[i]); if (t != null) break; }
+    if (t == null || !t.gameObject.activeInHierarchy) continue;
+    var b = new Bounds(t.position, Vector3.zero); bool any = false; foreach (var r in t.GetComponentsInChildren<Renderer>()) { if (any) b.Encapsulate(r.bounds); else { b = r.bounds; any = true; } }
+    spots.Add(new SceneSpot { id = f.id, pivotX = t.position.x, pivotZ = t.position.z, x = b.center.x, z = b.center.z, yaw = t.eulerAngles.y, sizeX = b.size.x, sizeZ = b.size.z });
+    scene[f.id] = new SceneHome { t = t, pos = t.position, rot = t.rotation }; own.Add(t);
+   }
+   var d = office.starterDesk; SceneRules.Set(spots, d == null ? null : new StationSpot { x = d.position.x, z = d.position.z, yaw = d.eulerAngles.y, scale = OfficeRoot.DeskScale(d) });
+   return own;
   }
-  static void PoseScene(SceneHome h, FurnDef f, Placed3D p) {
-   var (x, z) = FurnGrid.Center(f, p.cx, p.cz, p.rot); var turn = Quaternion.Euler(0, (p.rot - h.homeRot) * 90, 0);
-   var pos = new Vector3(x, 0, z) + turn * (h.pos - h.center); pos.y = h.pos.y; h.t.position = pos; h.t.rotation = turn * h.rot;
+  static void PoseScene(SceneHome h, Placed3D p) {
+   if (SceneRules.AtHome(p)) { h.t.position = h.pos; h.t.rotation = h.rot; return; } // exactly as in the Scene view
+   var (x, z, turn) = SceneRules.PivotPose(p.id, p); h.t.position = new Vector3(x, h.pos.y, z); h.t.rotation = Quaternion.Euler(0, turn, 0) * h.rot;
   }
 
   // ---------- helpers: plates, grid, zones

@@ -15,6 +15,7 @@ namespace IndieFounder {
  [Serializable] public class Placed3D {
   public string uid = "", id = ""; public int cx, cz, rot;
   public int style; public string parent = ""; public int slot; public bool gift; // S19: colour variant, desk it stands on, free starter piece (sells for $0)
+  public string mark = ""; // S26: where the scene had this piece when the save last met it (empty = older save)
   public Placed3D Copy() => (Placed3D)MemberwiseClone();
  }
 
@@ -54,7 +55,7 @@ namespace IndieFounder {
    new FurnDef { id = "st_plant", starterName = "Potted plant", w = 1, d = 1, cat = "Decor" },
    // S19: pieces of the hand-made S05 room, now movable like any furniture (not sellable)
    Scene("sc_couch", "Blue sofa", "Couch_08", 5, 2),
-   Scene("sc_table", "White coffee table", "Office/Founder Seat", 3, 2),
+   Scene("sc_table", "White coffee table", "Office/Founder Seat/(Prb)CoffeTable", 3, 2),
    Scene("sc_shelf1", "Metal bookshelf", "(Prb)Shelves1", 3, 1, FLayer.Floor, "research"),
    Scene("sc_shelf2", "Wall shelf", "(Prb)Shelves2", 2, 1),
    Scene("sc_rug", "Teal rug", "Office/Rug", 4, 5, FLayer.Rug),
@@ -101,7 +102,7 @@ namespace IndieFounder {
    new Placed3D { uid = "st3", id = "st_shelf", cx = 0, cz = 1 },
    new Placed3D { uid = "st4", id = "st_plant", cx = 10, cz = 1 },
   };
-  /// <summary>Home cells of the S05 scene pieces (measured from the hand-made scene). Visual offsets are taken from the scene at runtime.</summary>
+  /// <summary>Fallback cells of the S05 scene pieces. S26: the real homes are measured from the scene when Play starts (<see cref="SceneRules"/>).</summary>
   public static readonly Placed3D[] SceneLayout = {
    new Placed3D { uid = "sc1", id = "sc_couch", cx = 10, cz = 1, rot = 1 },
    new Placed3D { uid = "sc2", id = "sc_table", cx = 8, cz = 2, rot = 1 },
@@ -125,19 +126,17 @@ namespace IndieFounder {
     else s.stored3d.Add(copy);
    }
   }
-  /// <summary>S19: adopt the hand-made room pieces as owned starter furniture (once).</summary>
-  public static void AddScenePieces(SaveData s) {
-   foreach (var p in SceneLayout) {
-    if (s.placed3d.Any(o => o.id == p.id) || s.stored3d.Any(o => o.id == p.id)) continue;
-    var copy = p.Copy(); if (RoomRules.Check(Get(p.id), copy.cx, copy.cz, copy.rot, s.placed3d, null) == null) s.placed3d.Add(copy); else s.stored3d.Add(copy);
-   }
-  }
   /// <summary>S19: the hand-made room's sofa, shelves, table and rug become owned, movable pieces (once per save); the free
   /// workstation then gets a spot that does not clash with them. Later loads leave the player's room and inventory alone.</summary>
-  public static void AdoptScene(SaveData s) {
-   bool first = !s.placed3d.Any(p => p.id.StartsWith("sc_")) && !s.stored3d.Any(p => p.id.StartsWith("sc_"));
+  /// S26: pieces edited in the scene go to their scene place first; whatever they push aside goes to the inventory (returns how many), the free workstation finds a new spot.
+  public static int AdoptScene(SaveData s) {
+   bool first = !s.sceneAdopted && !s.placed3d.Any(p => p.id.StartsWith("sc_")) && !s.stored3d.Any(p => p.id.StartsWith("sc_"));
    if (first) foreach (var p in s.placed3d.Where(p => p.gift).ToList()) { s.placed3d.Remove(p); p.parent = ""; s.stored3d.Add(p); }
-   AddScenePieces(s); if (first) PlaceStoredStations(s); SyncDecor(s);
+   s.sceneAdopted = true; SceneRules.Sync(s); SceneRules.SyncStation(s, first);
+   var stations = Stations.Find(s.placed3d).Where(x => x.desk.gift && x.seat != null && x.seat.gift).Select(x => (x.desk, x.seat, pc: s.placed3d.FirstOrDefault(p => p.gift && p.id == "pc_starter" && p.parent == x.desk.uid))).ToList();
+   int moved = Revalidate(s);
+   foreach (var (desk, seat, pc) in stations) if (s.stored3d.Contains(desk) || s.stored3d.Contains(seat)) { int before = s.stored3d.Count; if (TryPlaceStation(s, desk, seat, pc)) moved -= before - s.stored3d.Count; }
+   if (first) PlaceStoredStations(s); SyncDecor(s); return moved;
   }
   /// <summary>S19: free workstations (desk + chair + PC), so stations never take production away from older saves.</summary>
   public static void GiveStations(SaveData s, int count) {
@@ -160,21 +159,23 @@ namespace IndieFounder {
    }
    if (Try(0, 0, 3, 2, 1)) return true;
    for (int r = 0; r < 4; r++) for (int z = 0; z < FurnGrid.NZ; z++) for (int x = 0; x < FurnGrid.NX; x++) {
-    var (w, d) = FurnGrid.Size(df, r);
-    // seat in front of the desk's long side (front = -Z at rot 0)
-    int sx = r == 0 ? x + w / 2 : r == 2 ? x + w / 2 : r == 1 ? x - 1 : x + w, sz = r == 0 ? z - 1 : r == 2 ? z + d : z + d / 2;
+    var (sx, sz) = SeatCell(df, x, z, r);
     if (Try(x, z, r, sx, sz)) return true;
    }
    return false;
   }
+  /// <summary>Seat cell in front of the desk's long side (front = -Z at rot 0).</summary>
+  public static (int sx, int sz) SeatCell(FurnDef desk, int x, int z, int r) { var (w, d) = FurnGrid.Size(desk, r); return (r % 2 == 0 ? x + w / 2 : r == 1 ? x - 1 : x + w, r == 0 ? z - 1 : r == 2 ? z + d : z + d / 2); }
   /// <summary>S19: gift workstations waiting in the inventory are put into the room when there is space (new hand-made room, migration).</summary>
   /// <summary>S19 §11: after the room grows or the company moves, every placement is checked again; anything that no longer
   /// fits (the door area moved, a wall piece lost its wall) goes to the inventory with its children. Nothing is ever deleted.
   /// Returns how many pieces were moved to the inventory.</summary>
   public static int Revalidate(SaveData s) {
    if (s.room != null) FurnGrid.SetRoom(s.room.nx, s.room.ny); int moved = 0;
+   // S26: a piece of the hand-made scene never disappears: at its scene place it is always right, anywhere else it returns there when it no longer fits
+   for (bool again = true; again;) { again = false; foreach (var p in s.placed3d.Where(o => Get(o.id)?.scene != null && SceneRules.Home(o.id) != null && !SceneRules.AtHome(o)).ToList()) if (RoomRules.Check(Get(p.id), p.cx, p.cz, p.rot, s.placed3d, p.uid) != null) { SceneRules.GoHome(s, p); again = true; } }
    foreach (var p in s.placed3d.OrderBy(x => Get(x.id)?.layer == FLayer.Surface ? 1 : 0).ToList()) {
-    if (!s.placed3d.Contains(p)) continue; var f = Get(p.id); if (f == null) continue;
+    if (!s.placed3d.Contains(p)) continue; var f = Get(p.id); if (f == null || SceneRules.AtHome(p)) continue;
     var why = RoomRules.Check(f, p.cx, p.cz, p.rot, s.placed3d, p.uid, p.parent, p.slot); if (why == null) continue;
     foreach (var c in s.placed3d.Where(o => o.parent == p.uid).ToList()) { s.placed3d.Remove(c); c.parent = ""; s.stored3d.Add(c); moved++; }
     s.placed3d.Remove(p); p.parent = ""; s.stored3d.Add(p); moved++;
@@ -208,7 +209,8 @@ namespace IndieFounder {
     var f = Get(p.id); if (f == null) continue;
     if (string.IsNullOrEmpty(p.uid) || seen.Contains(p.uid)) p.uid = NewUid(d);
     p.parent ??= ""; p.rot = ((p.rot % 4) + 4) % 4; seen.Add(p.uid);
-    if (RoomRules.Check(f, p.cx, p.cz, p.rot, keep, null, p.parent, p.slot) != null) { p.parent = ""; d.stored3d.Add(p); continue; } // does not fit any more: inventory
+    // S26: scene pieces are settled when the scene is adopted; until then they push nothing out
+    if (!SceneRules.AtHome(p) && !(SceneRules.Active && f.scene != null) && RoomRules.Check(f, p.cx, p.cz, p.rot, SceneRules.Active ? keep.Where(o => Get(o.id).scene == null).ToList() : keep, null, p.parent, p.slot) != null) { p.parent = ""; d.stored3d.Add(p); continue; } // does not fit any more: inventory
     keep.Add(p);
    }
    d.placed3d = keep;
@@ -321,7 +323,7 @@ namespace IndieFounder {
    }
    if (f.layer == FLayer.Floor) {
     var tmp = list.Where(o => o.uid != ignoreUid).ToList(); tmp.Add(new Placed3D { uid = "?probe", id = f.id, cx = cx, cz = cz, rot = rot });
-    var why = Access(tmp); if (why != null) return why;
+    var why = Access(tmp); if (why != null) { tmp.RemoveAt(tmp.Count - 1); if (Access(tmp) != why) return why; } // S26: already blocked without this piece (by the scene itself): not its fault
    }
    return null;
   }
@@ -358,7 +360,7 @@ namespace IndieFounder {
   }
   /// <summary>Full-room check used by commit: every placed piece valid against the others.</summary>
   public static string CheckRoom(IList<Placed3D> list) {
-   foreach (var p in list) { var why = Check(Def(p), p.cx, p.cz, p.rot, list, p.uid, p.parent, p.slot); if (why != null) return (Def(p)?.Name ?? p.id) + ": " + why; }
+   foreach (var p in list) { if (SceneRules.AtHome(p)) continue; var why = Check(Def(p), p.cx, p.cz, p.rot, list, p.uid, p.parent, p.slot); if (why != null) return (Def(p)?.Name ?? p.id) + ": " + why; }
    return null;
   }
  }

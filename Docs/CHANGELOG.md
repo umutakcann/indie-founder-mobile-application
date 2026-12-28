@@ -7,11 +7,15 @@
 - Günlük görevler Goals penceresinde görünür (kural kodu vardı, ekranı yoktu) ve 5 tanedir: 2 kolay, 2 orta, 1 zor. Beşinin toplam ödülü eski üç göreviyle aynıdır.
 - Ayarlar `balance.json` içinde (`_realtime`). Kayıt sürümü v4 kaldı. Oyun satışları kapalıyken sürmez.
 ### Düzeltildi
+- Sahne = oyun: kanepe, sehpa, iki raf ve halının evi artık kod sabitinden değil, Play başında sahneden ölçülür (`SceneRules`). Scene'de değişen yer, dönüş veya boyut sonraki açılışta geçerli olur; sahne değişmediyse oyuncunun koyduğu yer kalır (`Placed3D.mark`). Kayıt sürümü v4 kaldı.
+- Sahne eşyası çakışınca envantere düşmez; yolundaki mağaza eşyası envantere gider. Sahnede silinen eşya görünmez engel bırakmaz. Oda büyüyünce sahne eşyası kendi hücresinde kalır (önceden kapat-aç sonrası duvarla kayıyor, kapladığı yer eskide kalıyordu).
+- Ücretsiz başlangıç masası sahneden düzenlenebilir: menü **Indie Founder 3D → Add Starter Desk Point**. Anlatım: `Docs/SAHNE_DUZENLEME_TR.md`.
 - Kasa eksideyken maliyeti 0 olan proje artık başlatılabilir (kira yüzünden kilitlenme).
 - Hata ve yayıncı (streamer) mektupları adı geçen oyuna işler (`Mail.projectId`); kimliği olmayan eski mektuplar eskisi gibi son çıkan oyuna işler. Kayıt sürümü v4 kaldı.
 - Envantere kaldırılan ücretsiz masa, sandalye ve bilgisayar oyun yeniden açılınca odaya geri dönmez; yalnız sahne ilk kez devralınırken yerleştirilir (`Furn3D.AdoptScene`).
 - Cihaz saati geri alınınca oda inşaatı en çok kendi süresi kadar sürer.
 - Cihaz saati geri alınınca günlük görev ödülleri ve günlük ödül hakkı yeniden açılmaz; saatlik iş de saat oynatılarak üst üste toplanamaz. Saati yanlışlıkla çok ileride kalmış oyuncunun kilidi bir saat oynayınca açılır.
+- 21 yeni test: `S26SceneTests` (Unity Test Runner'da henüz koşulmadı; .NET taklidiyle geçti).
 - 17 yeni test: `S25Tests` (Unity Test Runner'da henüz koşulmadı; .NET taklidiyle geçti).
 - 11 yeni test: `S24FixTests` (Unity Test Runner'da henüz koşulmadı; .NET taklidiyle geçti).
 

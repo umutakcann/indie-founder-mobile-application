@@ -51,7 +51,7 @@ namespace IndieFounder {
   public List<Employee> staff = new List<Employee>(), cand = new List<Employee>(); public int candDay = -1, candSalt;
   public Daily daily = new Daily(); public Rewards rewards = new Rewards(); public List<LayoutEntry> layout = new List<LayoutEntry>(); public List<DecorEntry> decor = new List<DecorEntry>(); public List<string> seenDecor = new List<string>(); public RoomCfg room = new RoomCfg();
   public List<Placed3D> placed3d = new List<Placed3D>(); // S06: 3D furniture positions (v3)
-  public List<Placed3D> stored3d = new List<Placed3D>(); public int nextUid; public List<string> ops = new List<string>(); public List<Delivery> orders = new List<Delivery>(); public Gig gig = new Gig(); public float clockBack; // S25: paid furniture on its way; hourly job; seconds played while the device clock is behind the save. S19 (v4): inventory instances, next instance number (never reused), processed purchase ids
+  public List<Placed3D> stored3d = new List<Placed3D>(); public int nextUid; public List<string> ops = new List<string>(); public List<Delivery> orders = new List<Delivery>(); public Gig gig = new Gig(); public bool sceneAdopted; public float clockBack; // S25: paid furniture on its way; hourly job; seconds played while the device clock is behind the save. S19 (v4): inventory instances, next instance number (never reused), processed purchase ids
   public int tut = -1; public long lastBackup;
   public int intro3d = -1; // S13 opening conversation: -1 old save (skip), 0 pending, 1 done
   public List<int> mktDay = new List<int>(); public string trailerFor = ""; // S17 marketing: last day each campaign ran; project that has a trailer out

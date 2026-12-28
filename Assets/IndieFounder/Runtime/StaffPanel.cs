@@ -20,9 +20,9 @@ namespace IndieFounder.ThreeD {
     string key; Vector3 pos; Quaternion rot; bool sit;
     if (map.TryGetValue(e.id, out var st)) {
      var sf = Furn3D.Get(st.seat.id); var df = Furn3D.Get(st.desk.id);
-     var (sx, sz) = FurnGrid.Center(sf, st.seat.cx, st.seat.cz, st.seat.rot); var (dx, dz) = FurnGrid.Center(df, st.desk.cx, st.desk.cz, st.desk.rot);
-     pos = new Vector3(sx, 0, sz); var face = new Vector3(dx - sx, 0, dz - sz); if (Mathf.Abs(face.x) > Mathf.Abs(face.z)) face.z = 0; else face.x = 0;
-     rot = Quaternion.LookRotation(face.sqrMagnitude > .001f ? face.normalized : Vector3.forward); sit = true; key = "st:" + st.seat.uid + st.seat.cx + "," + st.seat.cz + "," + st.seat.rot + "|" + st.desk.cx + "," + st.desk.cz + "," + st.desk.rot;
+     var (sx, sz, _, _) = SceneRules.Pose(sf, st.seat); var (dx, dz, yaw, _) = SceneRules.Pose(df, st.desk); var slant = Quaternion.Euler(0, yaw - Mathf.Round(yaw / 90) * 90, 0); // S26: a starter desk may stand at any angle
+     pos = new Vector3(sx, 0, sz); var face = Quaternion.Inverse(slant) * new Vector3(dx - sx, 0, dz - sz); if (Mathf.Abs(face.x) > Mathf.Abs(face.z)) face.z = 0; else face.x = 0;
+     rot = slant * Quaternion.LookRotation(face.sqrMagnitude > .001f ? face.normalized : Vector3.forward); sit = true; key = "st:" + st.seat.uid + st.seat.cx + "," + st.seat.cz + "," + st.seat.rot + "|" + st.desk.cx + "," + st.desk.cz + "," + st.desk.rot;
     } else {
      var door = FurnGrid.Reserved[1]; float zTop = FurnGrid.Origin + door.z1 * FurnGrid.Cell;
      pos = new Vector3(FurnGrid.Origin + .45f + (waitIdx % 3) * .45f, 0, zTop - 1.3f - (waitIdx / 3) * .5f); rot = Quaternion.Euler(0, 160, 0); sit = false; key = "wait:" + waitIdx + ":" + FurnGrid.NZ; waitIdx++;

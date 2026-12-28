@@ -39,11 +39,12 @@ namespace IndieFounder.ThreeD {
   /// <summary>Starts or loads a company. Called by the setup wizard and on load.</summary>
   public void Attach(SaveData s, bool save) {
    if (office != null && office.removeStarterFurniture) { s.placed3d.RemoveAll(p => p.id.StartsWith("st_")); s.stored3d.RemoveAll(p => p.id.StartsWith("st_")); } // the hand-made scene replaces the starter set
-   if (office != null && office.sceneIsFinal) Furn3D.AdoptScene(s);
+   int moved = office != null && office.sceneIsFinal ? Furn3D.AdoptScene(s) : 0;
    // S08 tutorial: new companies start it; an old save that never saw it but already has projects skips it.
    if (save) { s.tut3d = 0; s.intro3d = 0; } else if (s.tut3d < 0) s.tut3d = s.projects.Count == 0 && s.publishedGames == 0 ? 0 : OS.Tutorial.Done;
    Game = new Game(s); Game.Msg = m => os.Toast(m); if (founder != null) founder.ApplyLook(s.look); lastPublished = s.publishedGames; InTitle = false;
    if (save) Game.Save(Game.S); os.Toast((save ? "Welcome to " : "Welcome back to ") + s.companyName);
+   if (moved > 0) os.Toast(moved + Loc.T(" piece(s) made way for the room and went to your inventory.", " eşya odadaki yeni düzene yer açmak için envantere taşındı."));
   }
   /// <summary>Start screen → continue the saved company.</summary>
   public void ContinueGame() { if (PendingSave != null) Attach(PendingSave, false); else NewCompany(); InTitle = false; }
@@ -89,7 +90,7 @@ namespace IndieFounder.ThreeD {
    if (office == null || !office.sceneIsFinal) { founder = new GameObject("Founder").AddComponent<FounderVisual>(); founder.Init(); }
    if (founder != null) if (office != null && office.HasFounderSeat) founder.ConfigureDesk(office.FounderSeat, office.FounderSeatRot);
    FindMainCharacter();
-   if (placed != null) { Expander.Capture(room); Cutaway.Capture(room); }
+   if (placed != null) { var pieces = Furniture.CaptureScene(placed); Expander.Capture(room, pieces); Cutaway.Capture(room); }
    if (cam != null) { cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(.11f, .14f, .30f); wallpaper = Wallpaper.Create(cam.transform); }
   }
 
