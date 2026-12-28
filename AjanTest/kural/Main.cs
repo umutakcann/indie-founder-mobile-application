@@ -1,0 +1,1 @@
+class P{static int Main(string[] a){IndieFounder.Game.DryRun=true;if(a.Length>0){if(a[0]=="3")IfBot3.Run();else if(a[0]=="2")IfBot2.Run();else IfBot.Run();return 0;}int f=Kosucu.NUnit();IndieFounder.ThreeD.EditorTools.S06Tests.Run();return f;}}

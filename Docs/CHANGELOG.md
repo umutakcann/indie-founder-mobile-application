@@ -1,5 +1,13 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmadı — Hata düzeltmeleri
+### Düzeltildi
+- Kasa eksideyken maliyeti 0 olan proje artık başlatılabilir (kira yüzünden kilitlenme).
+- Hata ve yayıncı (streamer) mektupları adı geçen oyuna işler (`Mail.projectId`); kimliği olmayan eski mektuplar eskisi gibi son çıkan oyuna işler. Kayıt sürümü v4 kaldı.
+- Envantere kaldırılan ücretsiz masa, sandalye ve bilgisayar oyun yeniden açılınca odaya geri dönmez; yalnız sahne ilk kez devralınırken yerleştirilir (`Furn3D.AdoptScene`).
+- Cihaz saati geri alınınca oda inşaatı en çok kendi süresi kadar sürer.
+- 11 yeni test: `S24FixTests` (Unity Test Runner'da henüz koşulmadı; .NET taklidiyle geçti).
+
 ## v0.20.0 (Build 31) — 22.12.2026 — Telefon ve tablet
 ### Eklendi
 - `MobileLayout`: telefonda üst bar, dock, pencereler, bildirimler ve Oda Düzenleyici çentiğin / Dynamic Island'ın ve alt çizginin dışında kalır; arka plan tam ekran sürer. Masaüstünde hiçbir şey değişmez.

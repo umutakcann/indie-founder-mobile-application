@@ -140,5 +140,6 @@ namespace IndieFounder {
  /// <summary>A letter in the Inbox.</summary>
  [Serializable] public class Mail { public string from, kind, subject, body; public double at; public bool read;
   public string offer = ""; public int state, until, amount; public string yes = "", no = ""; // S16 event offers: state 0 open, 1 taken, 2 passed / expired
+  public string projectId = ""; // the game a streamer / bug letter is about (empty in older saves)
  }
 }

@@ -39,18 +39,11 @@ namespace IndieFounder.ThreeD {
   /// <summary>Starts or loads a company. Called by the setup wizard and on load.</summary>
   public void Attach(SaveData s, bool save) {
    if (office != null && office.removeStarterFurniture) { s.placed3d.RemoveAll(p => p.id.StartsWith("st_")); s.stored3d.RemoveAll(p => p.id.StartsWith("st_")); } // the hand-made scene replaces the starter set
-   if (office != null && office.sceneIsFinal) AdoptScene(s);
+   if (office != null && office.sceneIsFinal) Furn3D.AdoptScene(s);
    // S08 tutorial: new companies start it; an old save that never saw it but already has projects skips it.
    if (save) { s.tut3d = 0; s.intro3d = 0; } else if (s.tut3d < 0) s.tut3d = s.projects.Count == 0 && s.publishedGames == 0 ? 0 : OS.Tutorial.Done;
    Game = new Game(s); Game.Msg = m => os.Toast(m); if (founder != null) founder.ApplyLook(s.look); lastPublished = s.publishedGames; InTitle = false;
    if (save) Game.Save(Game.S); os.Toast((save ? "Welcome to " : "Welcome back to ") + s.companyName);
-  }
-  /// <summary>S19: the hand-made room's sofa, shelves, table and rug become owned, movable pieces (once per save); the free
-  /// workstation then gets a spot that does not clash with them.</summary>
-  static void AdoptScene(SaveData s) {
-   bool first = !s.placed3d.Any(p => p.id.StartsWith("sc_")) && !s.stored3d.Any(p => p.id.StartsWith("sc_"));
-   if (first) foreach (var p in s.placed3d.Where(p => p.gift).ToList()) { s.placed3d.Remove(p); p.parent = ""; s.stored3d.Add(p); }
-   Furn3D.AddScenePieces(s); Furn3D.PlaceStoredStations(s); Furn3D.SyncDecor(s);
   }
   /// <summary>Start screen → continue the saved company.</summary>
   public void ContinueGame() { if (PendingSave != null) Attach(PendingSave, false); else NewCompany(); InTitle = false; }

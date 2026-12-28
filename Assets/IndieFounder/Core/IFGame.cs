@@ -289,7 +289,7 @@ namespace IndieFounder {
    if (string.IsNullOrWhiteSpace(p.gameName)) return "Give your game a name.";
    var why = Locked(D.Genres[p.genreId], s) ?? Locked(D.Topics[p.topicId], s) ?? Locked(D.Platforms[p.platformId], s) ?? Locked(D.Graphics[p.graphicsLevel], s) ?? Locked(D.Audio[p.audioLevel], s) ?? Locked(D.Sizes[p.sizeId], s);
    if (why != null) return "Requires " + why + ".";
-   if (cash < Cost(p)) return "This project needs $" + Cost(p) + ".";
+   if (Cost(p) > 0 && cash < Cost(p)) return "This project needs $" + Cost(p) + ".";
    return null;
   }
   public static string Phase(Project p) => p.isPublished ? "Live" : p.developmentProgress >= 1 - 1e-5f ? "Ready" : p.developmentProgress < .3f ? "Design" : p.developmentProgress < .8f ? "Coding" : "Testing";
@@ -420,7 +420,9 @@ namespace IndieFounder {
   public string CannotExpand() { if (S.room.building) return "Construction already in progress."; var n = NextExpand(); if (n == null) return "Your room is at its biggest."; if (S.level < n.lvl) return "Requires Level " + n.lvl + "."; if (S.cash < n.price) return "Not enough money."; return null; }
   public bool StartExpand() { var w = CannotExpand(); if (w != null) { Say(w); return false; } var n = NextExpand(); S.cash -= n.price; S.room.building = true; S.room.bdir = n.dir; S.room.buntil = NowMs + n.time * 1000.0; S.room.btotal = n.time; GoalEvent("buy", 1); Say("Construction started: " + (n.dir == "x" ? "right" : "back") + " wall moves out 1 m (" + D.FmtDur(n.time) + ")."); return true; }
   public bool FinishExpand(bool fast) { if (!S.room.building) return false; if (S.room.bdir == "x") S.room.nx++; else S.room.ny++; S.room.building = false; S.room.bdir = ""; FurnGrid.SetRoom(S.room.nx, S.room.ny); Say((fast ? "Built! " : "") + "Your room is now " + S.room.nx + " × " + S.room.ny + " m."); return true; }
-  public float BuildLeft => S.room.building ? Mathf.Max(0, (float)((S.room.buntil - NowMs) / 1000.0)) : 0;
+  public float BuildLeft => !S.room.building ? 0 : BuildClockAhead ? S.room.btotal : Mathf.Max(0, (float)((S.room.buntil - NowMs) / 1000.0));
+  /// <summary>More time left than the whole job takes: the device clock was set back. Tick restarts the countdown from now.</summary>
+  bool BuildClockAhead => S.room.building && S.room.btotal > 0 && S.room.buntil - NowMs > S.room.btotal * 1000.0;
   public float[] MapSlot(float x, float y) => new[] { Mathf.Min(S.room.nx - .7f, x > 5 ? x + S.room.nx - 8 : x), Mathf.Min(S.room.ny - .7f, y > 4 ? y + S.room.ny - 8 : y) };
   public string RoomCur(string k) => k == "floor" ? S.room.floor : k == "wall" ? S.room.wall : S.room.win;
   public bool RoomOwns(string k, string id) { var o = D.RoomOpts[k].FirstOrDefault(x => x.id == id); return o != null && (o.price == 0 || S.room.own.Contains(k + ":" + id)); }
@@ -525,6 +527,7 @@ namespace IndieFounder {
 
   // ---- simulation step
   public void Tick(float dt) {
+   if (BuildClockAhead) S.room.buntil = NowMs + S.room.btotal * 1000.0;
    if (S.room.building && NowMs >= S.room.buntil) { FinishExpand(false); Save(S); }
    if (dt <= 0) return;
    if (S.trendGenre < 0) EnsureTrend();
@@ -616,7 +619,7 @@ namespace IndieFounder {
    if (last != null && last.popularity > .15f) { opts.Add("streamer"); opts.Add("bug"); }
    if (S.cash >= 400) opts.Add("conference");
    var k = opts[rng.Next(opts.Count)]; int lv = Math.Max(1, S.level);
-   var o = new Mail { offer = k, until = S.day + 3, kind = "offer" };
+   var o = new Mail { offer = k, until = S.day + 3, kind = "offer" }; if (k == "streamer" || k == "bug") o.projectId = last.projectId;
    switch (k) {
     case "streamer": o.from = "Big streamer"; o.subject = "Can I play " + last.gameName + " live?"; o.body = "50k people watch my stream. Send me a key and I'll play it tonight. No promises I'll be nice."; o.yes = "Send a key"; o.no = "Not now"; break;
     case "publisher": o.amount = 400 * lv + 200; o.from = "Pixel Publishing"; o.subject = "Let's fund your next game"; o.body = "We pay " + D.Money(o.amount) + " today. In return we keep 25% of your next game's sales."; o.yes = "Take the deal"; o.no = "Stay indie"; break;
@@ -685,7 +688,7 @@ namespace IndieFounder {
   public string CannotTake(Mail m) => (m.offer == "bug" || m.offer == "conference") && S.cash < m.amount ? "You need " + D.Money(m.amount) + "." : null;
   public bool ResolveOffer(Mail m, bool take, bool silent = false) {
    if (m == null || m.state != 0 && !silent) return false; if (take && CannotTake(m) != null) { Say(CannotTake(m)); return false; }
-   m.state = take ? 1 : 2; var last = S.projects.LastOrDefault(x => x.isPublished);
+   m.state = take ? 1 : 2; var last = S.projects.LastOrDefault(x => x.isPublished && (string.IsNullOrEmpty(m.projectId) || x.projectId == m.projectId)); // the game the letter names; letters from older saves have no id
    switch (m.offer) {
     case "streamer": if (take) { S.boostLeft += 90; if (last != null) last.popularity = Mathf.Min(1, last.popularity + .2f); Say("The stream went great: sales doubled for a while!"); } break;
     case "publisher": if (take) { S.cash += m.amount; S.dealCut = .25f; Say("Deal signed: +" + D.Money(m.amount) + ". They take 25% of the next game."); } break;

@@ -129,6 +129,13 @@ namespace IndieFounder {
     var copy = p.Copy(); if (RoomRules.Check(Get(p.id), copy.cx, copy.cz, copy.rot, s.placed3d, null) == null) s.placed3d.Add(copy); else s.stored3d.Add(copy);
    }
   }
+  /// <summary>S19: the hand-made room's sofa, shelves, table and rug become owned, movable pieces (once per save); the free
+  /// workstation then gets a spot that does not clash with them. Later loads leave the player's room and inventory alone.</summary>
+  public static void AdoptScene(SaveData s) {
+   bool first = !s.placed3d.Any(p => p.id.StartsWith("sc_")) && !s.stored3d.Any(p => p.id.StartsWith("sc_"));
+   if (first) foreach (var p in s.placed3d.Where(p => p.gift).ToList()) { s.placed3d.Remove(p); p.parent = ""; s.stored3d.Add(p); }
+   AddScenePieces(s); if (first) PlaceStoredStations(s); SyncDecor(s);
+  }
   /// <summary>S19: free workstations (desk + chair + PC), so stations never take production away from older saves.</summary>
   public static void GiveStations(SaveData s, int count) {
    for (int i = 0; i < count; i++) {
