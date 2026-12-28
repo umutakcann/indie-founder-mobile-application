@@ -41,6 +41,7 @@ namespace IndieFounder.ThreeD.OS {
    return b;
   }
   public void SetTitle(string t) { if (title.text != t) title.text = t; }
+  public void SetSubtitle(string t) { t ??= ""; if (sub.text == t) return; sub.text = t; sub.style.display = t.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex; }
   public void SetSide(string t) { if (side.text != t) side.text = t; }
   public void Place(float x, float y) { style.left = x; style.top = y; }
   public void ScrollTop() { scroll.scrollOffset = Vector2.zero; }

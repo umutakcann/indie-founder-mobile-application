@@ -82,7 +82,7 @@ namespace IndieFounder.ThreeD.OS {
    if (sheet != null) root.styleSheets.Remove(sheet); sheet = Resources.Load<StyleSheet>("FounderOS/FounderOS"); if (sheet != null) root.styleSheets.Add(sheet);
    if (panel != null) panel.scale = theme.uiScale; ThemeFonts(); if (regular != null) root.style.unityFontDefinition = new StyleFontDefinition(regular);
   }
-  void OnDestroy() { UITheme.Changed -= Restyle; }
+  void OnDestroy() { UITheme.Changed -= Restyle; Loc.Changed -= RefreshTitles; }
   static FontAsset Font(string name) { var f = Resources.Load<Font>("FounderOS/" + name); if (f == null) { Debug.LogWarning("[FounderOS] font missing: " + name); return null; } return FontAsset.CreateFontAsset(f); }
 
   // ---------------- pointer routing
@@ -133,12 +133,19 @@ namespace IndieFounder.ThreeD.OS {
    foreach (var a in apps.Where(x => x.InDock)) {
     var b = UI.E(dock, "dock-app"); Ico(b, a.Icon, "dock-app-ico"); var l = UI.L(b, a.Title, "dock-app-label"); Bold(l); l.pickingMode = PickingMode.Ignore;
     var dot = UI.E(b, "dock-dot"); dot.style.display = DisplayStyle.None; dot.pickingMode = PickingMode.Ignore; dots[a.Id] = dot;
-    icons[a.Id] = b; b.tooltip = a.Title; var id = a.Id; b.RegisterCallback<ClickEvent>(_ => Toggle(id));
+    icons[a.Id] = b; b.tooltip = a.Title; var id = a.Id; b.RegisterCallback<ClickEvent>(_ => Toggle(id)); dockTexts.Add((b, l, () => a.Title));
    }
    // S19: 7th tab "More" holds Research, Marketing, Expansion, Inbox, Company and Settings
    var mb = UI.E(dock, "dock-app"); Ico(mb, "ic_ellipsis", "dock-app-ico"); var ml = UI.L(mb, Loc.T("More", "Daha Fazla"), "dock-app-label"); Bold(ml); ml.pickingMode = PickingMode.Ignore;
-   var mdot = UI.E(mb, "dock-dot"); mdot.pickingMode = PickingMode.Ignore; mdot.style.display = DisplayStyle.None; moreDot = mdot; mb.tooltip = "More"; icons["more"] = mb;
-   mb.RegisterCallback<ClickEvent>(_ => { if (Host.Game != null) ToggleMore(); });
+   var mdot = UI.E(mb, "dock-dot"); mdot.pickingMode = PickingMode.Ignore; mdot.style.display = DisplayStyle.None; moreDot = mdot; mb.tooltip = Loc.T("More", "Daha Fazla"); icons["more"] = mb;
+   mb.RegisterCallback<ClickEvent>(_ => { if (Host.Game != null) ToggleMore(); }); dockTexts.Add((mb, ml, () => Loc.T("More", "Daha Fazla")));
+   Loc.Changed -= RefreshTitles; Loc.Changed += RefreshTitles; // static event: removed again in OnDestroy
+  }
+  readonly List<(VisualElement b, Label l, Func<string> text)> dockTexts = new List<(VisualElement, Label, Func<string>)>();
+  /// <summary>S27: the language changed: dock labels, tooltips and the header of an open window are written once, so write them again (window bodies follow their Signature).</summary>
+  void RefreshTitles() {
+   foreach (var (b, l, text) in dockTexts) { l.text = text(); b.tooltip = l.text; }
+   foreach (var kv in open) { var a = App(kv.Key); kv.Value.SetTitle(a.Title); kv.Value.SetSubtitle(a.Subtitle); }
   }
   VisualElement moreDot;
   void BuildSpeed() {

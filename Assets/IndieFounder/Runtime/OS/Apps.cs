@@ -40,20 +40,20 @@ namespace IndieFounder.ThreeD.OS {
 
  // ======================================================================== Studio IDE (approved screen: sidebar + New Game Planner)
  public class IdeApp : OSApp {
-  public override string Id => "ide"; public override string Title => "Projects"; public override string Icon => "ic_code-xml"; public override Color Color => UITheme.Current != null ? UITheme.Current.accent : Hex("2F9E8F");
-  public override string Subtitle => "Create, plan and manage your games."; public override float Width => 1000;
+  public override string Id => "ide"; public override string Title => Loc.T("Projects", "Projeler"); public override string Icon => "ic_code-xml"; public override Color Color => UITheme.Current != null ? UITheme.Current.accent : Hex("2F9E8F");
+  public override string Subtitle => Loc.T("Create, plan and manage your games.", "Oyunlarını tasarla, planla ve yönet."); public override float Width => 1000;
   public Button StartBtn { get; private set; } public Button PublishBtn { get; private set; }
   string tab = "new"; Project draft;
-  public override string Signature(Game g) { var p = g.Active; return tab + "|" + (p == null ? "none" : p.projectId + (p.developmentProgress >= 1 - 1e-5f ? ":ready" : ":dev") + ":" + p.focus.Count + ":" + Flavor.PendingPhase(p)) + "|" + g.S.level + "|" + string.Join(",", g.S.projects.Where(x => x.isPublished).Select(x => x.updates)); }
-  public override string Side(Game g) => g.Active == null ? "" : (g.Active.developmentProgress * 100).ToString("0") + "%";
+  public override string Signature(Game g) { var p = g.Active; return tab + "|" + (p == null ? "none" : p.projectId + (p.developmentProgress >= 1 - 1e-5f ? ":ready" : ":dev") + ":" + p.focus.Count + ":" + Flavor.PendingPhase(p)) + "|" + g.S.level + "|" + string.Join(",", g.S.projects.Where(x => x.isPublished).Select(x => x.updates)) + "|" + Loc.TR; }
+  public override string Side(Game g) => g.Active == null ? "" : Loc.T((g.Active.developmentProgress * 100).ToString("0") + "%", "%" + (g.Active.developmentProgress * 100).ToString("0"));
   public override int Badge(Game g) => g.CannotPublish() == null || Flavor.PendingPhase(g.Active) >= 0 ? 1 : 0;
   public override void Build(VisualElement body, Game g) {
    StartBtn = PublishBtn = null;
    var wrap = E(body, "ide-wrap"); var side = E(wrap, "ide-side"); var main = E(wrap, "ide-main");
    int released = g.S.projects.Count(x => x.isPublished);
-   Nav(side, g.Active != null ? "ic_code-xml" : "ic_plus", g.Active != null ? "Current Game" : "New Game", "new", null);
-   Nav(side, "ic_folder", "My Games", "games", released > 0 ? released.ToString() : null);
-   Nav(side, "ic_chart-column", "Game Stats", "stats", null);
+   Nav(side, g.Active != null ? "ic_code-xml" : "ic_plus", g.Active != null ? Loc.T("Current Game", "Mevcut Oyun") : Loc.T("New Game", "Yeni Oyun"), "new", null);
+   Nav(side, "ic_folder", Loc.T("My Games", "Oyunlarım"), "games", released > 0 ? released.ToString() : null);
+   Nav(side, "ic_chart-column", Loc.T("Game Stats", "İstatistikler"), "stats", null);
    if (tab == "games") Games(main, g); else if (tab == "stats") StatsTab(main, g); else if (g.Active != null) Dev(main, g); else Planner(main, g);
   }
   void Nav(VisualElement side, string icon, string text, string key, string count) {
@@ -68,58 +68,58 @@ namespace IndieFounder.ThreeD.OS {
   void Planner(VisualElement main, Game g) {
    if (draft == null || g.S.projects.Contains(draft)) draft = g.NewDraft();
    var d = draft;
-   var h = E(main, "ide-title-row"); FounderOS.Ico(h, "ic_gamepad-2_w", "ide-title-ico"); L(h, "New Game Planner", "h1");
+   var h = E(main, "ide-title-row"); FounderOS.Ico(h, "ic_gamepad-2_w", "ide-title-ico"); L(h, Loc.T("New Game Planner", "Yeni Oyun Planı"), "h1");
    g.EnsureTrend();
    var tr = E(main, "trend"); FounderOS.Ico(tr, "ic_zap", "trend-ico"); var tl = L(tr, "", "trend-text grow"); FounderOS.Bold(tl);
-   Bind(tl, () => "Trending now: " + D.Genres[g.S.trendGenre].name + " & " + D.Topics[g.S.trendTopic].name);
-   var td = L(tr, "", "trend-days"); Bind(td, () => g.TrendDaysLeft + (g.TrendDaysLeft == 1 ? " day left" : " days left"));
+   Bind(tl, () => Loc.T("Trending now: ", "Şu an trend: ") + Loc.Name(D.Genres[g.S.trendGenre].name) + Loc.T(" & ", " ve ") + Loc.Name(D.Topics[g.S.trendTopic].name));
+   var td = L(tr, "", "trend-days"); Bind(td, () => g.TrendDaysLeft + Loc.T(g.TrendDaysLeft == 1 ? " day left" : " days left", " gün kaldı"));
    var wrap = E(main, "plan-wrap"); var left = E(wrap, "plan-left"); var right = E(wrap, "plan-card");
    // left: what are we making?
-   var nr = E(left, "ide-label-row"); L(nr, "Game name", "ide-label"); E(nr, "grow"); var cnt = L(nr, "", "ide-count mono"); Bind(cnt, () => d.gameName.Length + " / 30");
+   var nr = E(left, "ide-label-row"); L(nr, Loc.T("Game name", "Oyun adı"), "ide-label"); E(nr, "grow"); var cnt = L(nr, "", "ide-count mono"); Bind(cnt, () => d.gameName.Length + " / 30");
    var nameRow = E(left, "ide-name-row");
    var name = new TextField { value = d.gameName, maxLength = 30 }; name.AddToClassList("field"); name.AddToClassList("ide-name"); name.RegisterValueChangedCallback(e => d.gameName = e.newValue); nameRow.Add(name);
-   var dice = UI.IconButton(nameRow, "ic_sparkles", "Suggest", () => name.value = g.SuggestName(d), "btn ide-dice"); dice.tooltip = "A name that fits the topic";
+   var dice = UI.IconButton(nameRow, "ic_sparkles", Loc.T("Suggest", "Öner"), () => name.value = g.SuggestName(d), "btn ide-dice"); dice.tooltip = Loc.T("A name that fits the topic", "Konuya uygun bir ad");
    var seqs = g.SequelCandidates();
    if (seqs.Count > 0) {
-    var sq = E(left, "pick"); L(sq, "Make a sequel?", "ide-label"); var sr = E(sq, "pick-row"); var seqCards = new List<(VisualElement c, Project o)>();
-    var none = UI.TB(sr, () => { d.sequelOf = ""; }, "pick-chip"); var nn = L(none, "New game", "pick-name"); FounderOS.Bold(nn); nn.pickingMode = PickingMode.Ignore; seqCards.Add((none, null));
-    foreach (var o in seqs) { var oo = o; var c = UI.TB(sr, () => { g.MakeSequel(d, oo); name.SetValueWithoutNotify(d.gameName); }, "pick-chip"); var n1 = L(c, o.gameName + " 2", "pick-name"); FounderOS.Bold(n1); var s1 = L(c, "Score " + (o.review / 10).ToString("0.0", FounderOS.Inv) + (o.award ? " · GOTY" : ""), "pick-sub"); n1.pickingMode = s1.pickingMode = PickingMode.Ignore; seqCards.Add((c, o)); }
+    var sq = E(left, "pick"); L(sq, Loc.T("Make a sequel?", "Devam oyunu mu?"), "ide-label"); var sr = E(sq, "pick-row"); var seqCards = new List<(VisualElement c, Project o)>();
+    var none = UI.TB(sr, () => { d.sequelOf = ""; }, "pick-chip"); var nn = L(none, Loc.T("New game", "Yeni oyun"), "pick-name"); FounderOS.Bold(nn); nn.pickingMode = PickingMode.Ignore; seqCards.Add((none, null));
+    foreach (var o in seqs) { var oo = o; var c = UI.TB(sr, () => { g.MakeSequel(d, oo); name.SetValueWithoutNotify(d.gameName); }, "pick-chip"); var n1 = L(c, o.gameName + " 2", "pick-name"); FounderOS.Bold(n1); var s1 = L(c, Loc.T("Score ", "Puan ") + (o.review / 10).ToString("0.0", FounderOS.Inv) + (o.award ? Loc.T(" · GOTY", " · Yılın Oyunu") : ""), "pick-sub"); n1.pickingMode = s1.pickingMode = PickingMode.Ignore; seqCards.Add((c, o)); }
     Binders.Add(() => { foreach (var (c, o) in seqCards) c.EnableInClassList("pick-chip--on", o == null ? string.IsNullOrEmpty(d.sequelOf) : d.sequelOf == o.projectId); });
    }
-   Chips(left, "Genre", D.Genres, () => d.genreId, v => d.genreId = v, g, false, () => g.S.trendGenre);
-   Chips(left, "Topic", D.Topics, () => d.topicId, v => d.topicId = v, g, false, () => g.S.trendTopic);
+   Chips(left, Loc.T("Genre", "Tür"), D.Genres, () => d.genreId, v => d.genreId = v, g, false, () => g.S.trendGenre);
+   Chips(left, Loc.T("Topic", "Konu"), D.Topics, () => d.topicId, v => d.topicId = v, g, false, () => g.S.trendTopic);
    var two = E(left, "plan-two");
    SliderInt budget = null;
-   Chips(E(two, "plan-half"), "Platform", D.Platforms, () => d.platformId, v => d.platformId = v, g, true);
-   Chips(E(two, "plan-half"), "Size", D.Sizes, () => d.sizeId, v => { d.sizeId = v; if (budget != null) { budget.highValue = Calc.MaxBudget(v); budget.value = Mathf.Min(budget.value, budget.highValue); } }, g);
+   Chips(E(two, "plan-half"), Loc.T("Platform", "Platform"), D.Platforms, () => d.platformId, v => d.platformId = v, g, true);
+   Chips(E(two, "plan-half"), Loc.T("Size", "Boyut"), D.Sizes, () => d.sizeId, v => { d.sizeId = v; if (budget != null) { budget.highValue = Calc.MaxBudget(v); budget.value = Mathf.Min(budget.value, budget.highValue); } }, g);
    var two2 = E(left, "plan-two");
-   Chips(E(two2, "plan-half"), "Graphics", D.Graphics, () => d.graphicsLevel, v => d.graphicsLevel = v, g, true);
-   Chips(E(two2, "plan-half"), "Audio", D.Audio, () => d.audioLevel, v => d.audioLevel = v, g, true);
+   Chips(E(two2, "plan-half"), Loc.T("Graphics", "Grafik"), D.Graphics, () => d.graphicsLevel, v => d.graphicsLevel = v, g, true);
+   Chips(E(two2, "plan-half"), Loc.T("Audio", "Ses"), D.Audio, () => d.audioLevel, v => d.audioLevel = v, g, true);
    var bc = E(left, "ide-budget"); FounderOS.Ico(bc, "ic_coins", "ide-budget-ico");
-   var bl = L(bc, "Polish", "ide-budget-label"); FounderOS.Bold(bl); bc.tooltip = "Extra budget: up to +10 graphics and audio";
+   var bl = L(bc, Loc.T("Polish", "Cila"), "ide-budget-label"); FounderOS.Bold(bl); bc.tooltip = Loc.T("Extra budget: up to +10 graphics and audio", "Ek bütçe: grafik ve sese en fazla +10");
    budget = new SliderInt(0, Calc.MaxBudget(d.sizeId)) { value = d.budget }; budget.AddToClassList("ide-slider");
    budget.RegisterValueChangedCallback(e => { int v = Mathf.RoundToInt(e.newValue / (float)D.BudgetStep) * D.BudgetStep; d.budget = v; if (v != e.newValue) budget.SetValueWithoutNotify(v); }); bc.Add(budget);
    var bv = L(bc, "", "ide-budget-value"); FounderOS.Black(bv); Bind(bv, () => D.Money(d.budget));
    // right: the game box, updating live
    var cover = E(right, "plan-cover"); var letter = L(cover, "", "plan-cover-letter"); FounderOS.Black(letter);
-   Bind(letter, () => string.IsNullOrEmpty(d.gameName) ? "?" : d.gameName.Substring(0, 1).ToUpperInvariant());
+   Bind(letter, () => string.IsNullOrEmpty(d.gameName) ? "?" : Loc.Upper(d.gameName.Substring(0, 1)));
    Binders.Add(() => cover.style.backgroundColor = CoverColor(d.genreId));
-   var gn = L(right, "", "plan-name"); FounderOS.Black(gn); Bind(gn, () => string.IsNullOrEmpty(d.gameName) ? "Untitled game" : d.gameName);
-   var meta = L(right, "", "plan-meta"); Bind(meta, () => D.Genres[d.genreId].name + " · " + D.Topics[d.topicId].name + "\n" + D.Platforms[d.platformId].name + " · " + D.Sizes[d.sizeId].name);
+   var gn = L(right, "", "plan-name"); FounderOS.Black(gn); Bind(gn, () => string.IsNullOrEmpty(d.gameName) ? Loc.T("Untitled game", "Adsız oyun") : d.gameName);
+   var meta = L(right, "", "plan-meta"); Bind(meta, () => Loc.Name(D.Genres[d.genreId].name) + " · " + Loc.Name(D.Topics[d.topicId].name) + "\n" + Loc.Name(D.Platforms[d.platformId].name) + " · " + Loc.Name(D.Sizes[d.sizeId].name));
    var stats = E(right, "plan-stats");
-   Stat(stats, "ic_clock", null, "Time", () => "~" + D.FmtDur(Calc.Size(d).work / Mathf.Max(.1f, 1 + g.Stats().speed + g.TeamDevRate)));
-   Stat(stats, "ic_star_w", new Color(.98f, .8f, .08f), "Review", () => { float q = Calc.Quality(d, g.Stats()); return (Mathf.Clamp(q - 6, 0, 100) / 10).ToString("0.0", FounderOS.Inv) + " – " + (Mathf.Clamp(q + 6, 0, 100) / 10).ToString("0.0", FounderOS.Inv); });
-   Stat(stats, "ic_banknote_w", new Color(.13f, .77f, .37f), "Cost", () => D.Money(Calc.Cost(d)));
-   var sqh = L(right, "", "plan-hot"); FounderOS.Bold(sqh); Bind(sqh, () => { var o = g.SequelSource(d); return o == null ? "" : "Sequel hype: +" + Mathf.RoundToInt((.5f * o.review / 100f + (o.award ? .2f : 0)) * 100) + "% sales"; });
+   Stat(stats, "ic_clock", null, Loc.T("Time", "Süre"), () => "~" + Loc.Dur(Calc.Size(d).work / Mathf.Max(.1f, 1 + g.Stats().speed + g.TeamDevRate)));
+   Stat(stats, "ic_star_w", new Color(.98f, .8f, .08f), Loc.T("Review", "Puan"), () => { float q = Calc.Quality(d, g.Stats()); return (Mathf.Clamp(q - 6, 0, 100) / 10).ToString("0.0", FounderOS.Inv) + " – " + (Mathf.Clamp(q + 6, 0, 100) / 10).ToString("0.0", FounderOS.Inv); });
+   Stat(stats, "ic_banknote_w", new Color(.13f, .77f, .37f), Loc.T("Cost", "Maliyet"), () => D.Money(Calc.Cost(d)));
+   var sqh = L(right, "", "plan-hot"); FounderOS.Bold(sqh); Bind(sqh, () => { var o = g.SequelSource(d); return o == null ? "" : Loc.T("Sequel hype: +", "Devam ilgisi: satış +") + Loc.Pct(Mathf.RoundToInt((.5f * o.review / 100f + (o.award ? .2f : 0)) * 100)) + Loc.T(" sales", ""); });
    Binders.Add(() => sqh.style.display = g.SequelSource(d) != null ? DisplayStyle.Flex : DisplayStyle.None);
-   var hot = L(right, "", "plan-hot"); FounderOS.Bold(hot); Bind(hot, () => { int h = g.TrendHits(d); return h == 0 ? "" : "On trend: +" + (h * 30) + "% sales"; });
+   var hot = L(right, "", "plan-hot"); FounderOS.Bold(hot); Bind(hot, () => { int h = g.TrendHits(d); return h == 0 ? "" : Loc.T("On trend: +", "Trend: satış +") + Loc.Pct(h * 30) + Loc.T(" sales", ""); });
    Binders.Add(() => hot.style.display = g.TrendHits(d) > 0 ? DisplayStyle.Flex : DisplayStyle.None);
    // S11 genre fatigue: the planner says up front what a repeat will cost
-   var fat = L(right, "", "ide-fatigue"); Bind(fat, () => { int r = Balance.Repeats(g.S, d.genreId, d.topicId); if (g.S.publishedGames == 0) return ""; if (r == 0) return "Fresh pick: players haven't seen this lately."; return "Seen " + r + (r == 1 ? " recent release" : " recent releases") + " like this: sales " + Mathf.RoundToInt((Balance.FatigueMul(r) - 1) * 100) + "%."; });
+   var fat = L(right, "", "ide-fatigue"); Bind(fat, () => { int r = Balance.Repeats(g.S, d.genreId, d.topicId); if (g.S.publishedGames == 0) return ""; if (r == 0) return Loc.T("Fresh pick: players haven't seen this lately.", "Taze seçim: oyuncular bunu son zamanlarda görmedi."); return Loc.T("Seen " + r + (r == 1 ? " recent release" : " recent releases") + " like this: sales ", "Son dönemde " + r + " benzer oyun: satış ") + Loc.Pct(Mathf.RoundToInt((Balance.FatigueMul(r) - 1) * 100)) + "."; });
    Binders.Add(() => { int r = Balance.Repeats(g.S, d.genreId, d.topicId); fat.style.display = g.S.publishedGames == 0 ? DisplayStyle.None : DisplayStyle.Flex; fat.EnableInClassList("ide-fatigue--bad", r > 0); });
-   var why = L(right, "", "ide-why warn"); Bind(why, () => g.CannotStartProject(d) ?? "");
+   var why = L(right, "", "ide-why warn"); Bind(why, () => Loc.WhyProject(g.CannotStartProject(d)) ?? "");
    Binders.Add(() => why.style.display = g.CannotStartProject(d) != null ? DisplayStyle.Flex : DisplayStyle.None);
-   StartBtn = Cta(right, "ic_play", "Start Development", () => { if (g.StartProject(d)) { Save(g); draft = null; Os.Refresh(Id); } }, "cta-btn--big");
+   StartBtn = Cta(right, "ic_play", Loc.T("Start Development", "Geliştirmeye Başla"), () => { if (g.StartProject(d)) { Save(g); draft = null; Os.Refresh(Id); } }, "cta-btn--big");
    BindEnabled(StartBtn, () => g.CannotStartProject(d) == null);
   }
   void Stat(VisualElement p, string icon, Color? tint, string label, Func<string> v) {
@@ -130,9 +130,9 @@ namespace IndieFounder.ThreeD.OS {
    var sec = E(parent, "pick"); L(sec, label, "ide-label"); var row = E(sec, "pick-row"); var st = g.Stats(); var cards = new List<VisualElement>(); var hots = new List<VisualElement>();
    for (int i = 0; i < opts.Length; i++) {
     int k = i; var o = opts[i]; var lk = Calc.Locked(o, st);
-    var c = UI.TB(row, () => { var why = Calc.Locked(opts[k], g.Stats()); if (why != null) { Os.Toast(opts[k].name + " unlocks at " + why + "."); return; } set(k); }, lk != null ? "pick-chip pick-chip--locked" : "pick-chip");
-    var nr = E(c, "pick-top"); var n = L(nr, o.name, "pick-name"); FounderOS.Bold(n); var hb = L(nr, "HOT", "pick-hot"); FounderOS.Black(hb); hots.Add(hb);
-    if (lk != null) L(c, lk, "pick-sub"); else if (showCost && o.cost > 0) L(c, D.Money(o.cost), "pick-sub pick-sub--cost");
+    var c = UI.TB(row, () => { var why = Calc.Locked(opts[k], g.Stats()); if (why != null) { Os.Toast(Loc.T(opts[k].name + " unlocks at " + why + ".", Loc.Name(opts[k].name) + " kilitli. Gereken: " + Loc.WhyProject(why) + ".")); return; } set(k); }, lk != null ? "pick-chip pick-chip--locked" : "pick-chip");
+    var nr = E(c, "pick-top"); var n = L(nr, Loc.Name(o.name), "pick-name"); FounderOS.Bold(n); var hb = L(nr, Loc.T("HOT", "TREND"), "pick-hot"); FounderOS.Black(hb); hots.Add(hb);
+    if (lk != null) L(c, Loc.WhyProject(lk), "pick-sub"); else if (showCost && o.cost > 0) L(c, D.Money(o.cost), "pick-sub pick-sub--cost");
     foreach (var e in c.Query<VisualElement>().ToList()) if (e != c) e.pickingMode = PickingMode.Ignore;
     cards.Add(c);
    }
@@ -142,8 +142,8 @@ namespace IndieFounder.ThreeD.OS {
   // ---- game in development (S14: cover + phase stepper + progress card)
   void Dev(VisualElement main, Game g) {
    var p = g.Active;
-   var head = E(main, "dev-head"); var cov = L(head, p.gameName.Substring(0, 1).ToUpperInvariant(), "dev-cover"); FounderOS.Black(cov); cov.style.backgroundColor = CoverColor(p.genreId);
-   var hc = E(head, "grow"); L(hc, p.gameName, "h1"); L(hc, D.Genres[p.genreId].name + " · " + D.Topics[p.topicId].name + " · " + D.Platforms[p.platformId].name + " · " + D.Sizes[p.sizeId].name, "dim");
+   var head = E(main, "dev-head"); var cov = L(head, Loc.Upper(p.gameName.Substring(0, 1)), "dev-cover"); FounderOS.Black(cov); cov.style.backgroundColor = CoverColor(p.genreId);
+   var hc = E(head, "grow"); L(hc, p.gameName, "h1"); L(hc, Loc.Name(D.Genres[p.genreId].name) + " · " + Loc.Name(D.Topics[p.topicId].name) + " · " + Loc.Name(D.Platforms[p.platformId].name) + " · " + Loc.Name(D.Sizes[p.sizeId].name), "dim");
    int pending = Flavor.PendingPhase(p);
    var steps = E(main, "steps");
    for (int ph = 0; ph < 3; ph++) {
@@ -152,77 +152,77 @@ namespace IndieFounder.ThreeD.OS {
     bool now = ph == pending || (pending < 0 && !ready && ph == p.focus.Count - 1), done = picked && !now;
     var s = E(steps, "step" + (done ? " step--done" : now ? " step--on" : ""));
     var num = L(s, (ph + 1).ToString(), "step-num"); FounderOS.Black(num);
-    var col = E(s, "grow"); var t = L(col, Flavor.PhaseNames[ph], "step-name"); FounderOS.Bold(t);
-    string pick = picked ? (p.focus[ph] >= 0 ? Flavor.Focuses[ph][p.focus[ph]].name : "let pass") : "";
-    L(col, ph == pending ? "Your call" : now ? pick + " · now" : done ? pick : "Later", "step-sub");
+    var col = E(s, "grow"); var t = L(col, Loc.Name(Flavor.PhaseNames[ph]), "step-name"); FounderOS.Bold(t);
+    string pick = picked ? (p.focus[ph] >= 0 ? Loc.Name(Flavor.Focuses[ph][p.focus[ph]].name) : Loc.T("let pass", "boş geçildi")) : "";
+    L(col, ph == pending ? Loc.T("Your call", "Sıra sende") : now ? pick + Loc.T(" · now", " · şimdi") : done ? pick : Loc.T("Later", "Sonra"), "step-sub");
    }
    if (pending >= 0) { FocusPicker(main, g, p, pending); return; }
    var card = E(main, "dev-card");
    var row = Row(card); var phase = L(row, "", "ide-phase grow"); FounderOS.Bold(phase); var pct = L(row, "", "dev-pct"); FounderOS.Black(pct);
-   Bind(phase, () => g.CannotPublish() == null ? "Ready to publish" : Calc.Phase(p) + "...");
-   Bind(pct, () => Mathf.FloorToInt(p.developmentProgress * 100) + "%");
+   Bind(phase, () => g.CannotPublish() == null ? Loc.T("Ready to publish", "Yayına hazır") : Loc.Name(Calc.Phase(p)) + "...");
+   Bind(pct, () => Loc.Pct(Mathf.FloorToInt(p.developmentProgress * 100)));
    Bar(card, () => p.developmentProgress, null, "bar bar--big");
-   var r2 = Row(card); var who = L(r2, "", "dim grow"); Bind(who, () => "Founder: " + Host.FounderStatus + (g.TeamDevRate > 0 ? " · team +" + D.R1(g.TeamDevRate) + " work/s" : ""));
-   var eta = L(r2, "", "mono"); Bind(eta, () => { float left = Calc.EtaSeconds(p, g.Stats(), g.TeamDevRate) / Mathf.Max(1, Host.Speed); return left <= 0 ? "done" : "~" + D.FmtDur(left) + " left"; });
+   var r2 = Row(card); var who = L(r2, "", "dim grow"); Bind(who, () => Loc.T("Founder: ", "Kurucu: ") + Loc.FounderStatus(Host.FounderStatus) + (g.TeamDevRate > 0 ? Loc.T(" · team +", " · ekip +") + D.R1(g.TeamDevRate) + Loc.T(" work/s", " iş/sn") : ""));
+   var eta = L(r2, "", "mono"); Bind(eta, () => { float left = Calc.EtaSeconds(p, g.Stats(), g.TeamDevRate) / Mathf.Max(1, Host.Speed); return left <= 0 ? Loc.T("done", "bitti") : "~" + Loc.Dur(left) + Loc.T(" left", " kaldı"); });
    var code = E(main, "code");
    var file = p.gameName.ToLowerInvariant().Replace(' ', '_');
    L(code, "-- " + file + "/main.lua", "mono dim");
    L(code, "local world = Grid(" + (8 + p.genreId * 2) + ", " + (8 + p.topicId * 2) + ")", "mono");
    L(code, "world:spawn(\"" + D.Topics[p.topicId].name.ToLowerInvariant() + "\")", "mono");
    var cursor = L(code, "", "mono"); Bind(cursor, () => "player:update(dt)" + ((int)(Time.unscaledTime * 2) % 2 == 0 ? " |" : ""));
-   PublishBtn = Cta(main, "ic_play", "Publish Game", () => { if (g.Publish()) Save(g); }, "cta-btn--big");
+   PublishBtn = Cta(main, "ic_play", Loc.T("Publish Game", "Oyunu Yayınla"), () => { if (g.Publish()) Save(g); }, "cta-btn--big");
    BindEnabled(PublishBtn, () => g.CannotPublish() == null);
   }
 
   /// <summary>S10b: at the start of each phase the founder asks where the love should go. Notes from earlier games show what each genre's players liked.</summary>
   void FocusPicker(VisualElement main, Game g, Project p, int ph) {
    var box = E(main, "focus");
-   var k = L(box, "PHASE " + (ph + 1) + " OF 3 · " + Flavor.PhaseNames[ph].ToUpperInvariant(), "focus-kicker"); FounderOS.Bold(k);
-   var q = L(box, Flavor.PhaseAsk[ph], "focus-ask"); FounderOS.Black(q);
+   var k = L(box, Loc.T("PHASE " + (ph + 1) + " OF 3 · ", "AŞAMA " + (ph + 1) + "/3 · ") + Loc.Upper(Loc.Name(Flavor.PhaseNames[ph])), "focus-kicker"); FounderOS.Bold(k);
+   var q = L(box, Loc.Name(Flavor.PhaseAsk[ph]), "focus-ask"); FounderOS.Black(q);
    var row = E(box, "focus-row");
    for (int o = 0; o < 3; o++) {
     int opt = o; var f = Flavor.Focuses[ph][o];
-    var c = UI.TB(row, () => { if (g.ChooseFocus(opt)) { Save(g); Os.Refresh(Id); } }, "focus-card"); var top = Row(c); FounderOS.Ico(top, f.icon, "focus-ico"); var n = L(top, f.name, "focus-name"); FounderOS.Black(n);
-    L(c, f.line, "focus-line");
+    var c = UI.TB(row, () => { if (g.ChooseFocus(opt)) { Save(g); Os.Refresh(Id); } }, "focus-card"); var top = Row(c); FounderOS.Ico(top, f.icon, "focus-ico"); var n = L(top, Loc.Name(f.name), "focus-name"); FounderOS.Black(n);
+    L(c, Loc.Name(f.line), "focus-line");
     var note = Note(g, p.genreId, ph, o);
     if (note != null) { var nl = L(c, note.Value.text, note.Value.taste > 0 ? "focus-note focus-note--good" : note.Value.taste < 0 ? "focus-note focus-note--bad" : "focus-note"); FounderOS.Bold(nl); }
     foreach (var e in c.Query<VisualElement>().ToList()) if (e != c) e.pickingMode = PickingMode.Ignore;
    }
-   L(box, "Work pauses until you choose. " + D.Genres[p.genreId].name + " players have their own tastes; your notes remember them.", "dim");
+   L(box, Loc.T("Work pauses until you choose. ", "Sen seçene kadar iş durur. ") + Loc.Name(D.Genres[p.genreId].name) + Loc.T(" players have their own tastes; your notes remember them.", " oyuncularının kendi zevkleri var; notların bunları hatırlar."), "dim");
   }
   static (string text, int taste)? Note(Game g, int genre, int ph, int opt) {
    var key = Flavor.NoteKey(genre, ph, opt) + ":"; var hit = g.S.notes.FirstOrDefault(n => n.StartsWith(key)); if (hit == null) return null;
-   int t = int.Parse(hit.Substring(key.Length), FounderOS.Inv); string gn = D.Genres[genre].name;
-   return (t > 0 ? gn + " fans loved it" : t < 0 ? gn + " fans shrugged" : "Tried: it was fine", t);
+   int t = int.Parse(hit.Substring(key.Length), FounderOS.Inv); string gn = Loc.Name(D.Genres[genre].name);
+   return (t > 0 ? gn + Loc.T(" fans loved it", " hayranları bayıldı") : t < 0 ? gn + Loc.T(" fans shrugged", " hayranları umursamadı") : Loc.T("Tried: it was fine", "Denendi: fena değildi"), t);
   }
 
   // ---- released games
   void Games(VisualElement main, Game g) {
-   var h = E(main, "ide-title-row"); FounderOS.Ico(h, "ic_folder", "ide-title-ico"); L(h, "My Games", "h1");
+   var h = E(main, "ide-title-row"); FounderOS.Ico(h, "ic_folder", "ide-title-ico"); L(h, Loc.T("My Games", "Oyunlarım"), "h1");
    var list = g.S.projects.Where(x => x.isPublished).Reverse().ToList();
-   if (list.Count == 0) { L(main, "No released games yet. Your first one will show up here.", "dim"); return; }
+   if (list.Count == 0) { L(main, Loc.T("No released games yet. Your first one will show up here.", "Henüz yayınlanmış oyun yok. İlki burada görünecek."), "dim"); return; }
    foreach (var gp in list) {
     int idx = g.S.projects.IndexOf(gp); var c = Card(main); var r = Row(c);
-    var cov = L(r, gp.gameName.Substring(0, 1).ToUpperInvariant(), "game-cover"); FounderOS.Black(cov); cov.style.backgroundColor = CoverColor(gp.genreId);
-    var col = E(r, "grow"); var n = L(col, gp.gameName, "p strong"); FounderOS.Bold(n); L(col, D.Genres[gp.genreId].name + " · " + D.Topics[gp.topicId].name + " · " + D.Platforms[gp.platformId].name, "dim");
-    if (gp.award) { var aw = L(r, "GOTY", "goty-badge"); FounderOS.Black(aw); }
+    var cov = L(r, Loc.Upper(gp.gameName.Substring(0, 1)), "game-cover"); FounderOS.Black(cov); cov.style.backgroundColor = CoverColor(gp.genreId);
+    var col = E(r, "grow"); var n = L(col, gp.gameName, "p strong"); FounderOS.Bold(n); L(col, Loc.Name(D.Genres[gp.genreId].name) + " · " + Loc.Name(D.Topics[gp.topicId].name) + " · " + Loc.Name(D.Platforms[gp.platformId].name), "dim");
+    if (gp.award) { var aw = L(r, Loc.T("GOTY", "YILIN OYUNU"), "goty-badge"); FounderOS.Black(aw); }
     var sc = L(r, Score(gp), "score-badge " + ScoreCls(gp)); FounderOS.Black(sc);
-    var stats = L(c, "", "dim"); Bind(stats, () => (gp.salesRate > 0 ? "+" + D.Money(gp.salesRate * Calc.Net(gp) * 60) + "/min · " : "sales ended · ") + FounderOS.Num(gp.totalSales) + " sold · " + D.Money(gp.totalRevenue));
-    if (gp.updates < D.MaxUpdates) { var u = B(c, "Release update  " + D.Money(Calc.UpdateCost(gp)) + "  (" + gp.updates + "/" + D.MaxUpdates + ")", () => { if (g.UpdateGame(idx)) Save(g); }, "btn--small"); BindEnabled(u, () => g.CannotUpdate(idx) == null); }
+    var stats = L(c, "", "dim"); Bind(stats, () => (gp.salesRate > 0 ? "+" + D.Money(gp.salesRate * Calc.Net(gp) * 60) + Loc.T("/min · ", "/dk · ") : Loc.T("sales ended · ", "satış bitti · ")) + FounderOS.Num(gp.totalSales) + Loc.T(" sold · ", " adet satıldı · ") + D.Money(gp.totalRevenue));
+    if (gp.updates < D.MaxUpdates) { var u = B(c, Loc.T("Release update  ", "Güncelleme yayınla  ") + D.Money(Calc.UpdateCost(gp)) + "  (" + gp.updates + "/" + D.MaxUpdates + ")", () => { if (g.UpdateGame(idx)) Save(g); }, "btn--small"); BindEnabled(u, () => g.CannotUpdate(idx) == null); }
    }
   }
   void StatsTab(VisualElement main, Game g) {
-   var h = E(main, "ide-title-row"); FounderOS.Ico(h, "ic_chart-column", "ide-title-ico"); L(h, "Game Stats", "h1");
+   var h = E(main, "ide-title-row"); FounderOS.Ico(h, "ic_chart-column", "ide-title-ico"); L(h, Loc.T("Game Stats", "Oyun İstatistikleri"), "h1");
    var pub = g.S.projects.Where(x => x.isPublished).ToList();
    var grid = E(main, "stat-grid");
    void Tile(string label, Func<string> v) { var t = E(grid, "stat-tile"); L(t, label, "dim"); var l = L(t, "", "stat-value"); FounderOS.Black(l); Bind(l, v); }
-   Tile("Games released", () => pub.Count.ToString());
-   Tile("Average score", () => pub.Count == 0 ? "–" : (pub.Average(x => x.review) / 10).ToString("0.0", FounderOS.Inv));
-   Tile("Copies sold", () => FounderOS.Num(pub.Sum(x => (double)x.totalSales)));
-   Tile("Game revenue", () => D.Money(g.S.gameRevenue));
-   Tile("Fans", () => FounderOS.Num(g.S.fans));
+   Tile(Loc.T("Games released", "Yayınlanan oyun"), () => pub.Count.ToString());
+   Tile(Loc.T("Average score", "Ortalama puan"), () => pub.Count == 0 ? "–" : (pub.Average(x => x.review) / 10).ToString("0.0", FounderOS.Inv));
+   Tile(Loc.T("Copies sold", "Satılan kopya"), () => FounderOS.Num(pub.Sum(x => (double)x.totalSales)));
+   Tile(Loc.T("Game revenue", "Oyun geliri"), () => D.Money(g.S.gameRevenue));
+   Tile(Loc.T("Fans", "Hayran"), () => FounderOS.Num(g.S.fans));
    var best = pub.OrderByDescending(x => x.review).FirstOrDefault();
-   if (best != null) L(main, "Best game: " + best.gameName + " (" + Score(best) + ")", "p");
+   if (best != null) L(main, Loc.T("Best game: ", "En iyi oyun: ") + best.gameName + " (" + Score(best) + ")", "p");
   }
  }
 
