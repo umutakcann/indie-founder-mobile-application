@@ -37,7 +37,8 @@ namespace IndieFounder {
   public List<int> focus = new List<int>(), critics = new List<int>(); // S10b: focus picked per phase (-1 = let pass) and the four critic scores
  }
  [Serializable] public class Employee { public string id, role; public int skill; public Look look = new Look(); }
- [Serializable] public class Task { public string k; public float target, prog; public bool claimed; }
+ [Serializable] public class Task { public string k; public float target, prog; public bool claimed; public int tier; } // S25 tier: 1 easy, 2 medium, 3 hard, 0 = task from an older save (full pay)
+ [Serializable] public class Gig { public bool on; public double until, last; public float total; public int pay; } // S25 hourly job (real time): end, clock when the last one was collected, length in seconds, pay fixed at the start
  [Serializable] public class Daily { public string date = ""; public int streak; public bool allClaimed; public List<Task> tasks = new List<Task>(); }
  [Serializable] public class Rewards { public string date = ""; public int used; }
  [Serializable] public class LayoutEntry { public string key; public float x, y; }
@@ -50,7 +51,7 @@ namespace IndieFounder {
   public List<Employee> staff = new List<Employee>(), cand = new List<Employee>(); public int candDay = -1, candSalt;
   public Daily daily = new Daily(); public Rewards rewards = new Rewards(); public List<LayoutEntry> layout = new List<LayoutEntry>(); public List<DecorEntry> decor = new List<DecorEntry>(); public List<string> seenDecor = new List<string>(); public RoomCfg room = new RoomCfg();
   public List<Placed3D> placed3d = new List<Placed3D>(); // S06: 3D furniture positions (v3)
-  public List<Placed3D> stored3d = new List<Placed3D>(); public int nextUid; public List<string> ops = new List<string>(); // S19 (v4): inventory instances, next instance number (never reused), processed purchase ids
+  public List<Placed3D> stored3d = new List<Placed3D>(); public int nextUid; public List<string> ops = new List<string>(); public List<Delivery> orders = new List<Delivery>(); public Gig gig = new Gig(); public float clockBack; // S25: paid furniture on its way; hourly job; seconds played while the device clock is behind the save. S19 (v4): inventory instances, next instance number (never reused), processed purchase ids
   public int tut = -1; public long lastBackup;
   public int intro3d = -1; // S13 opening conversation: -1 old save (skip), 0 pending, 1 done
   public List<int> mktDay = new List<int>(); public string trailerFor = ""; // S17 marketing: last day each campaign ran; project that has a trailer out
@@ -363,28 +364,52 @@ namespace IndieFounder {
   // ---- daily goals
   public static string TodayStr() => DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
   static int DayDiff(string a, string b) { try { return (int)Math.Round((DateTime.ParseExact(b, "yyyy-MM-dd", CultureInfo.InvariantCulture) - DateTime.ParseExact(a, "yyyy-MM-dd", CultureInfo.InvariantCulture)).TotalDays); } catch { return 99; } }
+  /// <summary>S25: has a new local day started since <paramref name="date"/>? A date ahead of today means the device clock was set back: not a new day.</summary>
+  static bool NewDay(string date) => string.CompareOrdinal(date, TodayStr()) < 0;
   public float GoalTarget(string k) => k switch { "earn" => 40 + 30 * S.level, "develop" => 60, "play" => 300, _ => 1 };
-  public static string GoalText(string k, float n) => k switch { "publish" => "Publish " + n + " game", "earn" => "Earn $" + n + " from sales", "buy" => "Buy 1 item in the shop", "develop" => "Develop for " + n + " seconds",
+  public static string GoalText(string k, float n) => k switch { "publish" => "Publish " + n + (n == 1 ? " game" : " games"), "earn" => "Earn $" + n + " from sales", "buy" => "Buy 1 item in the shop", "develop" => "Develop for " + n + " seconds",
    "swim" => "Go to the pool", "update" => "Update one of your games", "hire" => "Hire an employee", _ => "Play for 5 minutes" };
   public void EnsureGoals() {
-   var today = TodayStr(); if (S.daily != null && S.daily.date == today) return;
+   var today = TodayStr(); if (S.daily != null && !NewDay(S.daily.date)) return;
    var prev = S.daily; int streak = prev != null && prev.allClaimed && DayDiff(prev.date, today) == 1 ? prev.streak : (prev != null && DayDiff(prev.date, today) == 0 ? prev.streak : 0);
    var r = Seed(long.Parse(today.Replace("-", "")) + CompanyNum(3));
-   var pool = new List<string> { "publish", "earn", "buy", "develop", "swim", "update", "play" }; if (!D.UseEnergy) pool.Remove("swim"); if (S.level >= D.HireLevel) { pool.Add("hire"); pool.Add("hire"); }
-   if (S.publishedGames == 0) pool.Remove("update");
-   var pick = new List<string>(); int guard = 0; while (pick.Count < 3 && guard++ < 500) { var k = pool[(int)(r() * pool.Count)]; if (!pick.Contains(k)) pick.Add(k); }
-   S.daily = new Daily { date = today, streak = streak, tasks = pick.Select(k => new Task { k = k, target = GoalTarget(k) }).ToList() };
+   // S25: 5 tasks a day, 2 easy, 2 medium, 1 hard
+   var easy = new List<string> { "develop", "play", "buy" }; var medium = new List<string> { "publish", "earn" }; if (S.publishedGames > 0) medium.Add("update");
+   var hard = new List<string> { "publish", "earn" }; if (S.level >= D.HireLevel && S.staff.Count < StaffCap) hard.Add("hire");
+   var tasks = new List<Task>(); void Pick(List<string> pool, int n, int tier) { while (n-- > 0) { var k = pool[(int)(r() * pool.Count)]; pool.Remove(k); tasks.Add(new Task { k = k, tier = tier, target = GoalTarget(k) * (tier < 3 ? 1 : k == "earn" ? 20 : k == "publish" ? 3 : 1) }); } }
+   Pick(easy, 2, 1); Pick(medium, 2, 2); Pick(hard, 1, 3);
+   S.daily = new Daily { date = today, streak = streak, tasks = tasks };
   }
   public void GoalEvent(string k, float n) { if (S.daily == null) return; foreach (var t in S.daily.tasks) if (t.k == k && !t.claimed) t.prog = Mathf.Min(t.target, t.prog + n); }
   public int GoalCash => 30 + 20 * S.level;
+  /// <summary>S25: easy 40%, medium 60%, hard 100%: the five tasks together pay what the three old ones did.</summary>
+  static float GoalShare(Task t) => t.tier == 1 ? .4f : t.tier == 2 ? .6f : 1;
+  public int GoalPay(Task t) => Mathf.RoundToInt(GoalCash * GoalShare(t));
   public bool ClaimGoal(int i) {
    if (S.daily == null || i < 0 || i >= S.daily.tasks.Count) return false; var t = S.daily.tasks[i]; if (t.claimed || t.prog < t.target) return false;
-   t.claimed = true; S.cash += GoalCash; AddXp(20);
+   int pay = GoalPay(t), xp = Mathf.RoundToInt(20 * GoalShare(t)); t.claimed = true; S.cash += pay; AddXp(xp);
    if (S.daily.tasks.All(x => x.claimed)) { S.daily.allClaimed = true; S.daily.streak++; int b = 100 * S.level; S.cash += b; Say("All daily tasks done! Bonus $" + b + " · streak " + S.daily.streak + " days"); }
-   else Say("Task complete: +$" + GoalCash + ", +20 XP"); return true;
+   else Say("Task complete: +$" + pay + ", +" + xp + " XP"); return true;
+  }
+  // ---- S25 hourly job: one at a time, runs on the real clock (also while the game is closed); the player collects the pay
+  public float GigLeft => !S.gig.on ? 0 : Mathf.Clamp((float)((S.gig.until - NowMs) / 1000.0), 0, S.gig.total);
+  public bool GigReady => S.gig.on && NowMs >= S.gig.until;
+  public int GigPay => S.gig.on ? S.gig.pay : Balance.B.gigPayPerLevel * S.level;
+  /// <summary>The clock is behind the last collected job: moving it forward, collecting and moving it back must not open a new job.</summary>
+  public bool GigClockBehind => !S.gig.on && NowMs < S.gig.last;
+  public bool StartGig() { if (S.gig.on || GigClockBehind) return false; float t = Balance.B.gigSeconds; S.gig.pay = GigPay; S.gig.total = t; S.gig.until = NowMs + t * 1000.0; S.gig.on = true; return true; }
+  public bool ClaimGig() { if (!GigReady) return false; S.gig.on = false; S.gig.last = NowMs; S.cash += S.gig.pay; return true; }
+  /// <summary>S25: a clock that was ahead and got corrected must not lock the player out: after an hour of play the saved times follow the clock again. What was claimed stays claimed.</summary>
+  public const float ClockWait = 3600;
+  void ClockCheck(float dt) {
+   if (S.gig.on && S.gig.until - NowMs > S.gig.total * 1000.0) S.gig.until = NowMs + S.gig.total * 1000.0; // same rule as construction
+   var today = TodayStr(); bool Ahead(string d) => string.CompareOrdinal(d, today) > 0 && DayDiff(today, d) > 1; // one day ahead (travel, one trick) simply waits for tomorrow
+   if (!GigClockBehind && !Ahead(S.daily.date) && !Ahead(S.rewards.date)) { S.clockBack = 0; return; }
+   S.clockBack += dt; if (S.clockBack < ClockWait) return; S.clockBack = 0;
+   if (GigClockBehind) S.gig.last = NowMs; if (Ahead(S.daily.date)) S.daily.date = today; if (Ahead(S.rewards.date)) S.rewards.date = today;
   }
   // ---- rewarded offers
-  public int RewardsLeft { get { if (S.rewards == null || S.rewards.date != TodayStr()) S.rewards = new Rewards { date = TodayStr() }; return D.RewardLimit - S.rewards.used; } }
+  public int RewardsLeft { get { if (S.rewards == null || NewDay(S.rewards.date)) S.rewards = new Rewards { date = TodayStr() }; return D.RewardLimit - S.rewards.used; } }
   public bool GrantReward(string k) {
    if (RewardsLeft <= 0) { Say("No rewards left today. They reset tomorrow."); return false; }
    S.rewards.used++;
@@ -529,6 +554,7 @@ namespace IndieFounder {
   public void Tick(float dt) {
    if (BuildClockAhead) S.room.buntil = NowMs + S.room.btotal * 1000.0;
    if (S.room.building && NowMs >= S.room.buntil) { FinishExpand(false); Save(S); }
+   if (this.DeliverOrders() > 0) Save(S);
    if (dt <= 0) return;
    if (S.trendGenre < 0) EnsureTrend();
    S.playSeconds += dt;
@@ -548,7 +574,7 @@ namespace IndieFounder {
    }
    if (p != null && TeamWorking && Flavor.PendingPhase(p) < 0) { var size = Calc.Size(p); float was = p.developmentProgress; p.workDone = Mathf.Min(Mathf.Min(size.work, p.workDone + dt * TeamDevRate), PhaseCap(p)); p.developmentProgress = p.workDone / size.work; if (!Developing) GoalEvent("develop", dt);
     if (was < 1 - 1e-5f && p.developmentProgress >= 1 - 1e-5f && !Developing) Say(p.gameName + " is finished! You can publish it now."); }
-   achvClock += dt; if (achvClock >= 1) { achvClock = 0; CheckAchievements(); }
+   achvClock += dt; if (achvClock >= 1) { ClockCheck(achvClock); achvClock = 0; CheckAchievements(); EnsureGoals(); }
    GoalEvent("play", dt); if (S.boostLeft > 0) S.boostLeft = Mathf.Max(0, S.boostLeft - dt);
    if (S.energy > 20) lowWarned = false;
    float mkt = 1 + StaffSum("mkt", s => .08f * s);
@@ -591,7 +617,7 @@ namespace IndieFounder {
    A("sequel", "The Franchise", "Ship a sequel.", s => Pub(s).Any(p => !string.IsNullOrEmpty(p.sequelOf))),
    A("goty", "Game of the Year", "Win at the Indie Awards.", s => Pub(s).Any(p => p.award)),
   };
-  float achvClock; public static Action<Achv> OnAchievement;
+  float achvClock; public static Action<Achv> OnAchievement; public static Action<string> OnDelivered; // S25: names of the pieces that just arrived
   public void CheckAchievements() {
    if (S.achv == null) S.achv = new List<string>();
    foreach (var a in Achievements) if (!S.achv.Contains(a.id) && a.met(S)) { S.achv.Add(a.id); Say("Achievement unlocked: " + a.name + "  (+50 XP)"); AddXp(50); OnAchievement?.Invoke(a); }
@@ -709,7 +735,7 @@ namespace IndieFounder {
   public static void BackupTick() { if (DryRun) return; var cur = PlayerPrefs.GetString(SaveKey, ""); if (cur != "") PlayerPrefs.SetString(SaveKey + "_bak", cur); }
   static SaveData Normalize(SaveData d) {
    if (d == null || !d.created || d.look == null || d.version > 4) return null; bool olderThan3D = d.version < 3, olderThanV4 = d.version < 4;
-   d.projects ??= new List<Project>(); foreach (var pr in d.projects) { pr.focus ??= new List<int>(); pr.critics ??= new List<int>(); } d.mail ??= new List<Mail>(); d.notes ??= new List<string>(); d.staff ??= new List<Employee>(); d.cand ??= new List<Employee>(); d.layout ??= new List<LayoutEntry>(); d.decor ??= new List<DecorEntry>(); d.room ??= new RoomCfg(); d.room.own ??= new List<string>(); if (d.room.nx < D.RoomMin || d.room.ny < D.RoomMin) { int sz = Mathf.Clamp(d.room.size < 8 ? 8 : d.room.size, D.RoomMin, D.RoomMax); d.room.nx = d.room.ny = sz; } d.room.nx = Mathf.Min(d.room.nx, D.RoomMax); d.room.ny = Mathf.Min(d.room.ny, D.RoomMax); d.room.own.RemoveAll(k => k.StartsWith("size:")); d.room.bdir ??= ""; if (string.IsNullOrEmpty(d.room.floor)) d.room.floor = "default"; if (string.IsNullOrEmpty(d.room.wall)) d.room.wall = "default"; if (string.IsNullOrEmpty(d.room.win)) d.room.win = "classic"; d.decor = d.decor.Where(e => e != null && D.DecorItem(e.id) != null).ToList(); d.seenDecor ??= new List<string>(); foreach (var e in d.decor) { var dd = D.DecorItem(e.id); e.wall ??= ""; if (dd.wall && e.wall == "") { e.wall = dd.side; e.u = 2.5f; } if (!dd.wall) e.wall = ""; } d.owned ??= new List<string>();
+   d.projects ??= new List<Project>(); foreach (var pr in d.projects) { pr.focus ??= new List<int>(); pr.critics ??= new List<int>(); } d.daily ??= new Daily(); d.rewards ??= new Rewards(); d.gig ??= new Gig(); d.mail ??= new List<Mail>(); d.notes ??= new List<string>(); d.staff ??= new List<Employee>(); d.cand ??= new List<Employee>(); d.layout ??= new List<LayoutEntry>(); d.decor ??= new List<DecorEntry>(); d.room ??= new RoomCfg(); d.room.own ??= new List<string>(); if (d.room.nx < D.RoomMin || d.room.ny < D.RoomMin) { int sz = Mathf.Clamp(d.room.size < 8 ? 8 : d.room.size, D.RoomMin, D.RoomMax); d.room.nx = d.room.ny = sz; } d.room.nx = Mathf.Min(d.room.nx, D.RoomMax); d.room.ny = Mathf.Min(d.room.ny, D.RoomMax); d.room.own.RemoveAll(k => k.StartsWith("size:")); d.room.bdir ??= ""; if (string.IsNullOrEmpty(d.room.floor)) d.room.floor = "default"; if (string.IsNullOrEmpty(d.room.wall)) d.room.wall = "default"; if (string.IsNullOrEmpty(d.room.win)) d.room.win = "classic"; d.decor = d.decor.Where(e => e != null && D.DecorItem(e.id) != null).ToList(); d.seenDecor ??= new List<string>(); foreach (var e in d.decor) { var dd = D.DecorItem(e.id); e.wall ??= ""; if (dd.wall && e.wall == "") { e.wall = dd.side; e.u = 2.5f; } if (!dd.wall) e.wall = ""; } d.owned ??= new List<string>();
    if (d.boostLeft < 0) d.boostLeft = 0; if (string.IsNullOrEmpty(d.companyName)) d.companyName = DefaultCompany(d.look.name); d.owned = d.owned.Where(i => D.Item(i) != null).ToList();
    if (d.activeProject >= d.projects.Count || (d.activeProject >= 0 && d.projects[d.activeProject].isPublished)) d.activeProject = -1; FurnGrid.SetRoom(d.room.nx, d.room.ny); Furn3D.Normalize(d, olderThan3D, olderThanV4); d.version = 4; return d;
   }

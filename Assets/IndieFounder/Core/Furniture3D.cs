@@ -18,6 +18,9 @@ namespace IndieFounder {
   public Placed3D Copy() => (Placed3D)MemberwiseClone();
  }
 
+ /// <summary>S25: a paid piece on its way. The instance id is reserved at purchase; <c>until</c> is wall-clock time in ms, <c>total</c> the whole wait in seconds.</summary>
+ [Serializable] public class Delivery { public string uid = "", id = ""; public double until; public float total; }
+
  /// <summary>FurnitureDefinition (§12). <c>decor</c> points at the shop item (price, level, effect) in D.Decor; starter and scene pieces have none.</summary>
  public class FurnDef {
   public string id, decor, starterName; public int w, d;
@@ -190,7 +193,7 @@ namespace IndieFounder {
   /// <summary>Save migration to v4. Every owned shop piece becomes a unique instance; pieces that no longer fit are moved to
   /// the inventory (never deleted). Placed-but-unowned pieces of a corrupt v3 save are dropped.</summary>
   public static void Normalize(SaveData d, bool fromBefore3D, bool fromBeforeV4) {
-   d.placed3d ??= new List<Placed3D>(); d.stored3d ??= new List<Placed3D>(); d.ops ??= new List<string>(); d.decor ??= new List<DecorEntry>();
+   d.placed3d ??= new List<Placed3D>(); d.stored3d ??= new List<Placed3D>(); d.ops ??= new List<string>(); d.orders ??= new List<Delivery>(); d.orders.RemoveAll(o => o == null || Get(o.id) == null); d.decor ??= new List<DecorEntry>();
    foreach (var p in d.placed3d.Concat(d.stored3d)) if (p != null && p.uid != null && p.uid.StartsWith("f") && int.TryParse(p.uid.Substring(1), out int n) && n > d.nextUid) d.nextUid = n;
    if (fromBeforeV4) {
     var owned = d.decor.Where(e => e != null).Select(e => e.id).Distinct().ToList();
@@ -219,7 +222,7 @@ namespace IndieFounder {
 
   /// <summary>New unique instance id. Ids are never reused, even after a sale.</summary>
   public static string NewUid(SaveData s) {
-   var used = new HashSet<string>(s.placed3d.Concat(s.stored3d).Select(t => t.uid));
+   var used = new HashSet<string>(s.placed3d.Concat(s.stored3d).Select(t => t.uid).Concat(s.orders.Select(o => o.uid)));
    string id; do { s.nextUid++; id = "f" + s.nextUid; } while (used.Contains(id)); return id;
   }
   public static IEnumerable<Placed3D> Owned(SaveData s) => s.placed3d.Concat(s.stored3d);
@@ -408,14 +411,34 @@ namespace IndieFounder {
 
   /// <summary>Purchase (§08): money and the new instance change together; the piece lands in the inventory. The same
   /// <paramref name="opId"/> is processed once only (double tap / repeated request): a repeat returns the first result.</summary>
-  public static string Buy(this Game g, FurnDef f, string opId) {
+  public static string Buy(this Game g, FurnDef f, string opId) => g.Buy(f, opId, 0);
+  static string Buy(this Game g, FurnDef f, string opId, float wait) {
    if (!string.IsNullOrEmpty(opId)) { var done = g.S.ops.FirstOrDefault(o => o.StartsWith(opId + "=", StringComparison.Ordinal)); if (done != null) return done.Substring(opId.Length + 1); }
    var why = g.CannotBuy3D(f); if (why != null) { g.Say(why); return null; }
    var dd = D.DecorItem(f.decor); var inst = new Placed3D { uid = Furn3D.NewUid(g.S), id = f.id };
-   g.S.cash -= dd.price; g.S.stored3d.Add(inst);
+   g.S.cash -= dd.price; if (wait > 0) g.S.orders.Add(new Delivery { uid = inst.uid, id = f.id, total = wait, until = Game.NowMs + wait * 1000.0 }); else g.S.stored3d.Add(inst);
    if (!string.IsNullOrEmpty(opId)) { g.S.ops.Add(opId + "=" + inst.uid); while (g.S.ops.Count > 64) g.S.ops.RemoveAt(0); }
    if (!g.S.seenDecor.Contains(f.decor)) g.S.seenDecor.Add(f.decor);
-   Furn3D.SyncDecor(g.S); g.GoalEvent("buy", 1); g.Say(f.Name + " bought — it's in your inventory."); return inst.uid;
+   Furn3D.SyncDecor(g.S); g.GoalEvent("buy", 1); if (wait > 0) g.S.lastMessage = f.Name + " ordered."; else g.Say(f.Name + " bought — it's in your inventory."); return inst.uid;
+  }
+  // ---- S25 deliveries: dearer pieces arrive after a real-time wait that also runs while the game is closed
+  /// <summary>Seconds until a new piece arrives; 0 = at once (everything below deliveryFreeBelow, so also the first desk, chair and PC).</summary>
+  public static float DeliverySeconds(FurnDef f) {
+   var d = D.DecorItem(f?.decor); var b = Balance.B; if (d == null || d.price < b.deliveryFreeBelow || b.deliveryCashPerMinute <= 0) return 0;
+   return Math.Min(b.deliveryMaxMinutes, (int)Math.Ceiling(d.price / (double)b.deliveryCashPerMinute)) * 60;
+  }
+  /// <summary>Store purchase with delivery: pays now; the piece reaches the inventory at once or when its delivery time is over.</summary>
+  public static string Order(this Game g, FurnDef f, string opId) => g.Buy(f, opId, DeliverySeconds(f));
+  public static float Left(this Delivery o) => Math.Max(0, Math.Min(o.total, (float)((o.until - Game.NowMs) / 1000.0)));
+  /// <summary>Moves arrived pieces to the inventory; returns how many. A clock set back restarts the wait, as with construction.</summary>
+  public static int DeliverOrders(this Game g) {
+   if (g.S.orders.Count == 0) return 0; double now = Game.NowMs; var names = new List<string>();
+   foreach (var o in g.S.orders.ToList()) {
+    if (o.until - now > o.total * 1000.0) o.until = now + o.total * 1000.0;
+    if (now < o.until) continue;
+    g.S.orders.Remove(o); g.S.stored3d.Add(new Placed3D { uid = o.uid, id = o.id }); names.Add(Furn3D.Get(o.id).Name);
+   }
+   if (names.Count > 0) { Furn3D.SyncDecor(g.S); g.S.lastMessage = string.Join(", ", names) + " arrived."; Game.OnDelivered?.Invoke(string.Join(", ", names)); } return names.Count;
   }
 
   /// <summary>Move an inventory piece into the room (floor/wall/ceiling at cx,cz,rot; surface pieces on <paramref name="parent"/>'s slot).</summary>

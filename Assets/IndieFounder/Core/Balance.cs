@@ -24,6 +24,7 @@ namespace IndieFounder {
   public int[] fansForLevel = { 0, 0, 250, 700, 1500, 2500, 5000, 9000, 15000, 25000, 50000 };
   public int[] salaryBySkill = { 0, 15, 35, 70 };
   public int hireLevel = 2, updateCostPerSize = 80;
+  public int deliveryFreeBelow = 1000, deliveryCashPerMinute = 250, deliveryMaxMinutes = 30, gigSeconds = 3600, gigPayPerLevel = 200; // S25
  }
 
  public static class Balance {

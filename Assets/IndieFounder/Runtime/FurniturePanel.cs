@@ -200,11 +200,13 @@ namespace IndieFounder.ThreeD {
    else { ghostPlate.gameObject.SetActive(true); Fit(ghostPlate, f, GX, GZ, GRot, f.layer == FLayer.Ceiling ? .03f : .05f, -.04f); }
    ghostPlate.GetComponent<Renderer>().sharedMaterial = Transparent(Why == null ? Ok : Bad, .6f);
   }
+  public static string Ordered(FurnDef f) => f.Name + Loc.T(" ordered. It arrives in ", " sipariş edildi. Geliş süresi: ") + D.FmtDur(FurnOps.DeliverySeconds(f)) + Loc.T(", even while the game is closed.", "; oyun kapalıyken de gelir.");
   /// <summary>Drops the ghost: inventory → place, drag → move, preview → buy (separate, permanent) then place. Returns the refusal reason or null.</summary>
   public string ConfirmGhost(Game g, string opId) {
    if (Ghost == GhostKind.None) return null; if (Why != null) return Why; bool ok;
    if (Ghost == GhostKind.Drag) ok = GhostDef.layer == FLayer.Surface ? Session.MoveOnto(GhostUid, GParent, GSlot) : Session.Move(GhostUid, GX, GZ, GRot);
    else if (Ghost == GhostKind.Inventory) ok = Session.Place(GhostUid, GX, GZ, GRot, GParent, GSlot);
+   else if (FurnOps.DeliverySeconds(GhostDef) > 0) { if (g.Order(GhostDef, opId) == null) return g.S.lastMessage; Game.Save(g.S); g.Say(Ordered(GhostDef)); EndGhost(); return null; } // S25: arrives later, in the inventory
    else { var uid = Session.Buy(GhostDef, opId); if (uid == null) return Session.LastError ?? g.S.lastMessage; Game.Save(g.S); ok = Session.Place(uid, GX, GZ, GRot, GParent, GSlot); }
    if (!ok) { Revalidate(g); return Session.LastError; }
    EndGhost(); return null;

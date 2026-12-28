@@ -263,7 +263,7 @@ namespace IndieFounder.ThreeD.OS {
   public override string Subtitle => Loc.T("Arrange furniture, workstations and your inventory.", "Eşyaları, çalışma istasyonlarını ve envanterini düzenle.");
   public override float Width => 560;
   FurniturePanel F => Host.Furniture;
-  public override string Signature(Game g) => Host.Inspect + "|" + string.Join(",", g.S.placed3d.Select(p => p.uid + p.cx + p.cz + p.rot)) + "|" + string.Join(",", g.S.stored3d.Select(p => p.uid)) + "|" + g.S.staff.Count
+  public override string Signature(Game g) => Host.Inspect + "|" + string.Join(",", g.S.placed3d.Select(p => p.uid + p.cx + p.cz + p.rot)) + "|" + string.Join(",", g.S.stored3d.Select(p => p.uid)) + "|" + g.S.orders.Count + "|" + g.S.staff.Count
     + "|" + g.S.stage + "|" + g.S.room.nx + "x" + g.S.room.ny + "|" + Loc.TR;
   public override string Side(Game g) => D.Stages[g.S.stage].name;
   public override void Build(VisualElement body, Game g) {
@@ -288,6 +288,12 @@ namespace IndieFounder.ThreeD.OS {
    var bc = Card(body);
    foreach (var e in new[] { Fx.Speed, Fx.Xp, Fx.Payout }) { float v = Furn3D.DecorBonus(g.S, e), cap = Furn3D.Cap(e); var r = Row(bc); L(r, D.EffectLabel(e, v), "p grow"); L(r, Loc.T("cap ", "sınır ") + Mathf.RoundToInt(cap * 100) + "%", v >= cap - 1e-4f ? "warn" : "dim"); }
    L(bc, Loc.T("Copies of the same item count less (100%, 50%, 25%…). Stored items give nothing.", "Aynı eşyanın kopyaları daha az sayılır (%100, %50, %25…). Depodakiler bonus vermez."), "dim");
+   // ---- S25 deliveries on their way
+   if (g.S.orders.Count > 0) Head(body, "ic_shopping-cart", Loc.T("On the way", "Yoldaki siparişler") + " (" + g.S.orders.Count + ")");
+   foreach (var o in g.S.orders) {
+    var od = o; var c = Card(body); var r = Row(c); L(r, Furn3D.Get(o.id).Name, "p grow"); var left = L(r, "", "mono dim"); Bind(left, () => D.FmtDur(od.Left()));
+    Bar(c, () => 1 - od.Left() / Mathf.Max(1f, od.total), Hex("F59E0B"));
+   }
    // ---- inventory
    var groups = g.S.stored3d.GroupBy(p => p.id).ToList();
    Head(body, "ic_box", Loc.T("Inventory", "Envanter") + " (" + g.S.stored3d.Count + ")");
@@ -307,7 +313,7 @@ namespace IndieFounder.ThreeD.OS {
   public override string Subtitle => "Furniture and gear that make your studio better."; public override float Width => 860;
   static readonly Color[] TierCol = { Hex("94A3B8"), Hex("22C55E"), Hex("8B5CF6"), Hex("F59E0B") };
   int cat = -1, quality = -1, sort; string sel, search = ""; bool narrow;
-  public override string Signature(Game g) => cat + "|" + quality + "|" + sort + "|" + search + "|" + sel + "|" + narrow + "|" + string.Join(",", Furn3D.Shop.Select(f => g.CannotBuy3D(f) ?? "ok")) + "|" + g.S.stage + "|" + g.S.placed3d.Count + "|" + g.S.stored3d.Count + "|" + Loc.TR;
+  public override string Signature(Game g) => cat + "|" + quality + "|" + sort + "|" + search + "|" + sel + "|" + narrow + "|" + string.Join(",", Furn3D.Shop.Select(f => g.CannotBuy3D(f) ?? "ok")) + "|" + g.S.stage + "|" + g.S.placed3d.Count + "|" + g.S.stored3d.Count + "|" + g.S.orders.Count + "|" + Loc.TR;
   static DecorDef Dd(FurnDef f) => D.DecorItem(f.decor);
   public override void Build(VisualElement body, Game g) {
    var all = Furn3D.Shop.ToList(); var forSale = all; // S19: several copies of an item are allowed (each is its own instance)
@@ -376,12 +382,13 @@ namespace IndieFounder.ThreeD.OS {
    Box(boxes, Loc.T("Footprint", "Kapladığı alan"), f.w + "×" + f.d + " (" + ShopCat.SizeM(f, true).ToString("0.#", FounderOS.Inv) + " × " + ShopCat.SizeM(f, false).ToString("0.#", FounderOS.Inv) + " m)", false);
    Box(boxes, Loc.T("Owned", "Sahip olunan"), g.Owned(f).ToString(), false);
    if (known && (f.desk || f.seat || f.pc || f.role.Length > 0)) L(h, f.desk ? Loc.T("Workstation desk: with a chair in front and a PC on top it seats one employee.", "İstasyon masası: önünde sandalye, üstünde bilgisayar varsa bir çalışan oturur.") : f.seat ? Loc.T("Workstation chair: put it in front of a desk.", "İstasyon sandalyesi: bir masanın önüne koy.") : f.pc ? Loc.T("Goes on a desk: completes a workstation.", "Masaya konur: istasyonu tamamlar.") : Loc.T("Room role: ", "Oda rolü: ") + f.role, "dim");
+   float wait = FurnOps.DeliverySeconds(f); if (open && wait > 0) L(h, Loc.T("Delivery: ", "Teslimat: ") + D.FmtDur(wait) + Loc.T(" · also while the game is closed", " · oyun kapalıyken de sürer"), "dim");
    var br = Row(h); br.AddToClassList("shop-hero-buy");
    if (open) {
     var why = g.CannotBuy3D(f); var pr = L(br, D.Money(d.price), "shop-price grow"); FounderOS.Black(pr);
     B(br, Loc.T("Preview in room", "Odada önizle"), () => Preview(g, f), "ifb ifb--secondary");
-    var inv = B(br, Loc.T("Buy to inventory", "Envantere al"), () => BuyToInventory(g, f), "ifb ifb--secondary"); inv.SetEnabled(why == null);
-    var b = B(br, Loc.T("Buy & place", "Al ve yerleştir"), () => Preview(g, f), "ifb ifb--primary"); b.SetEnabled(why == null); if (why != null) L(h, Loc.Why(why), "dim warn");
+    var inv = B(br, wait > 0 ? Loc.T("Order", "Sipariş ver") : Loc.T("Buy to inventory", "Envantere al"), () => BuyToInventory(g, f), wait > 0 ? "ifb ifb--primary" : "ifb ifb--secondary"); inv.SetEnabled(why == null);
+    if (wait <= 0) { var b = B(br, Loc.T("Buy & place", "Al ve yerleştir"), () => Preview(g, f), "ifb ifb--primary"); b.SetEnabled(why == null); } if (why != null) L(h, Loc.Why(why), "dim warn");
    } else { FounderOS.Ico(br, "ic_lock", "shop-lock-ico"); L(br, next ? Loc.T("Unlocks at ", "Kilit açılır: ") + ShopCat.Req(d) : Loc.T("Unlocks later. Keep growing!", "Daha sonra açılır. Büyümeye devam!"), "dim grow"); }
   }
   static void Box(VisualElement p, string k, string v, bool good) { var b = E(p, "shop-box"); L(b, k, "shop-box-k"); var l = L(b, v, "shop-box-v" + (good ? " good" : "")); FounderOS.Bold(l); }
@@ -401,7 +408,7 @@ namespace IndieFounder.ThreeD.OS {
   /// <summary>Free preview in the room (ghost with footprint); paying happens only on Place (§08 flow).</summary>
   void Preview(Game g, FurnDef f) { Os.Close(Id); Host.BeginEdit(); Host.Furniture.BeginPreview(g, f); }
   /// <summary>Buys one instance straight into the inventory (idempotent operation id).</summary>
-  void BuyToInventory(Game g, FurnDef f) { var uid = g.Buy(f, Guid.NewGuid().ToString("N")); if (uid != null) { Save(g); Sfx.Coin(); Os.Toast(f.Name + Loc.T(" added to your inventory.", " envantere eklendi.")); } else Os.Toast(Loc.Why(g.S.lastMessage)); }
+  void BuyToInventory(Game g, FurnDef f) { var uid = g.Order(f, Guid.NewGuid().ToString("N")); if (uid != null) { Save(g); Sfx.Coin(); Os.Toast(FurnOps.DeliverySeconds(f) > 0 ? FurniturePanel.Ordered(f) : f.Name + Loc.T(" added to your inventory.", " envantere eklendi.")); } else Os.Toast(Loc.Why(g.S.lastMessage)); }
  }
 
  // ======================================================================== Research = Idea Notebook (plan: curiosity loop; genre + topic fit is hidden until tried)
@@ -479,13 +486,37 @@ namespace IndieFounder.ThreeD.OS {
  public class GoalsApp : OSApp {
   public override string Id => "goals"; public override string Title => "Goals"; public override string Icon => "ic_target"; public override Color Color => Hex("C9A227");
   public override string Subtitle => "Missions, achievements and company targets."; public override float Width => 620;
-  public override string Signature(Game g) => (g.S.achv?.Count ?? 0) + "|" + GoalsPanel.All.Count(x => x.cur(g.S) >= x.target) + "|" + g.S.companyLevel;
-  public override int Badge(Game g) => 0;
+  public override string Signature(Game g) => (g.S.achv?.Count ?? 0) + "|" + GoalsPanel.All.Count(x => x.cur(g.S) >= x.target) + "|" + g.S.companyLevel
+    + "|" + g.S.gig.on + g.GigReady + g.GigClockBehind + g.GigPay + "|" + g.S.daily.date + string.Join(",", g.S.daily.tasks.Select(t => t.claimed ? 2 : t.prog >= t.target ? 1 : 0)) + "|" + Loc.TR;
+  public override int Badge(Game g) => (g.GigReady ? 1 : 0) + g.S.daily.tasks.Count(t => !t.claimed && t.prog >= t.target);
+  // S25: the hourly job (real time, also while the game is closed) and today's five tasks
+  void Gig(VisualElement body, Game g) {
+   Head(body, "ic_zap", Loc.T("Hourly job", "Saatlik iş")); var c = Card(body, g.GigReady); var r = Row(c);
+   var n = L(r, Loc.T("Freelance job", "Serbest iş"), "p grow"); FounderOS.Bold(n); L(r, D.Money(g.GigPay), "mono warn");
+   if (g.GigReady) B(c, Loc.T("Collect pay", "Ücreti al"), () => { int pay = g.GigPay; if (g.ClaimGig()) { Save(g); Sfx.Coin(); Os.Toast(Loc.T("Freelance job paid: ", "Serbest işin ücreti geldi: ") + D.Money(pay)); } }, "btn--pri btn--small");
+   else if (g.S.gig.on) { Bar(c, () => 1 - g.GigLeft / Mathf.Max(1f, g.S.gig.total), Hex("F59E0B")); var left = L(c, "", "dim"); Bind(left, () => D.FmtDur(g.GigLeft) + Loc.T(" left · it goes on while the game is closed", " kaldı · oyun kapalıyken de sürer")); }
+   else {
+    L(c, g.GigClockBehind ? Loc.T("Your device clock went back. A new job opens when it catches up, or after an hour of play.", "Cihazının saati geri alınmış. Yeni iş, saat yetişince ya da bir saat oynayınca açılır.") : Loc.T("Takes ", "Süre: ") + D.FmtDur(Balance.B.gigSeconds) + Loc.T(" of real time, even while the game is closed. Come back to collect the pay.", " (gerçek zaman). Oyun kapalıyken de sürer; ücreti dönünce alırsın."), "dim");
+    var b = B(c, Loc.T("Start job", "İşe başla"), () => { if (g.StartGig()) Save(g); }, "btn--pri btn--small"); b.SetEnabled(!g.GigClockBehind);
+   }
+  }
+  static string TaskText(Task t) => Loc.T(Game.GoalText(t.k, t.target), t.k switch { "publish" => t.target + " oyun yayınla", "earn" => "Satıştan $" + t.target + " kazan", "buy" => "Mağazadan 1 eşya al", "develop" => t.target + " saniye oyun geliştir", "update" => "Oyunlarından birini güncelle", "hire" => "Bir çalışan işe al", _ => "5 dakika oyna" });
+  static string TierText(Task t) => t.tier == 1 ? Loc.T("Easy", "Kolay") : t.tier == 2 ? Loc.T("Medium", "Orta") : t.tier == 3 ? Loc.T("Hard", "Zor") : "";
+  void Daily(VisualElement body, Game g) {
+   if (g.S.daily.tasks.Count == 0) return; Head(body, "ic_check", Loc.T("Today's tasks", "Günlük görevler"));
+   for (int i = 0; i < g.S.daily.tasks.Count; i++) {
+    int k = i; var t = g.S.daily.tasks[i]; var r = E(body, t.claimed ? "mission mission--done" : "mission"); var box = E(r, "mission-box"); if (t.claimed) FounderOS.Ico(box, "ic_check", "mission-check");
+    var col = E(r, "fin-col"); var top = Row(col); var l = L(top, TaskText(t), "p grow"); FounderOS.Bold(l); L(top, TierText(t) + " · " + D.Money(g.GoalPay(t)), "dim");
+    if (!t.claimed && t.prog >= t.target) B(col, Loc.T("Collect", "Ödülü al"), () => { if (g.ClaimGoal(k)) { Save(g); Sfx.Coin(); } }, "btn--pri btn--small");
+    else if (!t.claimed && t.target > 1) Bar(col, () => t.prog / t.target, Hex("EAB308"));
+   }
+  }
   public override void Build(VisualElement body, Game g) {
    var s = g.S; int done = GoalsPanel.All.Count(x => x.cur(s) >= x.target), got = s.achv?.Count ?? 0;
    var sum = E(body, "goal-sum");
    void Big(string k, string v, string sub) { var c = E(sum, "goal-sum-tile"); L(c, k, "kicker"); var l = L(c, v, "stat-value"); FounderOS.Black(l); L(c, sub, "dim"); }
    Big("MISSIONS", done + " / " + GoalsPanel.All.Length, "main goals done"); Big("ACHIEVEMENTS", got + " / " + Game.Achievements.Length, "+50 XP each"); Big("COMPANY", "Lv. " + s.companyLevel, Game.NextGoal(s.companyLevel));
+   Gig(body, g); Daily(body, g);
    Head(body, "ic_target", "Missions");
    foreach (var x in GoalsPanel.All) {
     bool ok = x.cur(s) >= x.target; var r = E(body, ok ? "mission mission--done" : "mission"); var box = E(r, "mission-box"); if (ok) FounderOS.Ico(box, "ic_check", "mission-check");

@@ -42,5 +42,12 @@
   "_staff": "Salary per /min by skill (none, junior, mid, senior). Hiring costs 3x the salary.",
   "salaryBySkill": [0, 15, 35, 70],
   "hireLevel": 2,
-  "updateCostPerSize": 80
+  "updateCostPerSize": 80,
+
+  "_realtime": "Real-time work, also while the game is closed. Store pieces cheaper than deliveryFreeBelow arrive at once; others take 1 minute per deliveryCashPerMinute of price, at most deliveryMaxMinutes. The hourly job lasts gigSeconds and pays gigPayPerLevel x Founder level.",
+  "deliveryFreeBelow": 1000,
+  "deliveryCashPerMinute": 250,
+  "deliveryMaxMinutes": 30,
+  "gigSeconds": 3600,
+  "gigPayPerLevel": 200
 }

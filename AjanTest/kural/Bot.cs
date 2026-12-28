@@ -8,7 +8,7 @@ static class IfBot{
    float v=(Calc.ForecastCopies(p,g.S.reputation,1)*Calc.Net(p)-Calc.Cost(p))/(Calc.Size(p).work+20);if(v>bv){bv=v;best=p;}}return best;}
  public static int diff=0;
  static void Round(Game g){var j=JsonUtility.ToJson(g.S);var d=Game.FromJson(j);var k=JsonUtility.ToJson(d);if(j!=k){diff++;if(diff<4){int i=0;while(i<j.Length&&i<k.Length&&j[i]==k[i])i++;int f=Math.Max(0,i-60);Console.WriteLine("  KAYIT FARKI "+j.Substring(f,Math.Min(140,j.Length-f))+" <<>> "+k.Substring(f,Math.Min(140,k.Length-f)));}}}
- public static Game Play(double hours,bool hire,float dt=.05f,bool verbose=true){var g=New();double first=-1,min=1e9;float acc=0;int lv=1;int stuck=0;double neg=-1;int n=(int)(hours*3600/dt);
+ public static Game Play(double hours,bool hire,float dt=.05f,bool verbose=true,SortedDictionary<int,List<double>> oran=null){var g=New();double dkBas=0;int dkSev=1;double first=-1,min=1e9;float acc=0;int lv=1;int stuck=0;double neg=-1;int n=(int)(hours*3600/dt);
   for(int i=0;i<n;i++){g.Tick(dt);acc+=dt;min=Math.Min(min,g.S.cash);if(first<0&&g.S.gameRevenue>0){first=g.S.playSeconds;if(verbose)Log(g,"ILK GELIR");}
    if(g.S.level>lv){lv=g.S.level;if(verbose)Log(g,"seviye "+lv+" oyun="+g.S.publishedGames);}
    if(acc<1)continue;acc=0;var S=g.S;
@@ -17,11 +17,12 @@ static class IfBot{
    else if(Flavor.PendingPhase(g.Active)>=0)g.ChooseFocus(1);
    else if(g.CannotPublish()==null)g.Publish();
    for(int t=0;t<S.daily.tasks.Count;t++)g.ClaimGoal(t);
+   if(!S.gig.on)g.StartGig();else if((S.gig.until-=1000)<=Game.NowMs)g.ClaimGig(); // saatlik iş oyun saatiyle ilerler (gerçek saat testte akmaz)
    foreach(var m in S.mail.Where(m=>!string.IsNullOrEmpty(m.offer)&&m.state==0).ToList())if(m.offer!="publisher")g.ResolveOffer(m,true);
    if(hire){foreach(var id in new[]{"keyboard0","monitor0","poster0","lamp0","tablet0","mic0"})if(S.cash>D.Item(id).price+100&&g.CannotBuy(D.Item(id))==null)g.Buy(id);
     g.EnsureCandidates();var e=S.cand.FirstOrDefault(c=>g.CannotHire(c)==null&&S.cash>Game.HireCostOf(c)+400);if(e!=null&&g.Hire(e.id))Log(g,"ise alim "+e.role+" maas "+Game.SalaryOf(e));
     if(g.CannotMove()==null&&S.cash>D.Stages[S.stage+1].moveCost+500){g.MoveOffice();Log(g,"tasindi "+D.Stages[S.stage].name);} if(g.CannotExpand()==null&&S.cash>8000){g.StartExpand();}}
-   if((int)S.playSeconds%60==0)Round(g);
+   if((int)S.playSeconds%60==0){Round(g);if(oran!=null){if(dkSev==S.level){if(!oran.ContainsKey(dkSev))oran[dkSev]=new List<double>();oran[dkSev].Add(S.lifetimeEarned-dkBas);}dkBas=S.lifetimeEarned;dkSev=S.level;}}
    if((int)S.playSeconds%3600==0&&verbose)Log(g,$"DURUM oyun={S.publishedGames} gelir={S.gameRevenue:0} kadro={S.staff.Count} takiliSn={stuck}");}
   Console.WriteLine($"  SON ilkGelir={first:0}sn enAz={min:0} takiliSn={stuck} kayitFark={diff}");return g;}
  public static void Run(){
@@ -30,7 +31,7 @@ static class IfBot{
     for(int i=0;i<36000;i++)g.Tick(.1f);T("eksi paradan 1 saatte cikis",g.S.cash>=0,"para="+g.S.cash.ToString("0")+" (kira, iflas/kurtarma yok)");}
   { var g=New();g.S.level=3;g.S.stage=1;g.S.cash=100;g.S.publishedGames=1;for(int i=0;i<1300;i++)g.Tick(.1f);Log(g,"ortak ofis, 100$, oyun baslatmadan 2 dk"); T("dogal yoldan kilit: bedava proje acilir",g.CannotStartProject(g.NewDraft())==null,g.CannotStartProject(g.NewDraft()));}
   { var g=New();int c=0;g.S.level=2;while(g.GrantReward("build"))c++;T("insaat yokken odul harcanmaz",c==0,"harcanan="+c);}
-  { var g=New();foreach(var t in g.S.daily.tasks)t.prog=t.target;for(int i=0;i<3;i++)g.ClaimGoal(i);var c=g.S.cash;for(int i=0;i<3;i++)g.ClaimGoal(i);T("gorev odulu bir kez",c==g.S.cash);
+  { var g=New();foreach(var t in g.S.daily.tasks)t.prog=t.target;for(int i=0;i<g.S.daily.tasks.Count;i++)g.ClaimGoal(i);var c=g.S.cash;for(int i=0;i<g.S.daily.tasks.Count;i++)g.ClaimGoal(i);T("gorev odulu bir kez",c==g.S.cash);
     var d=g.S.daily.date;g.S.daily.date="2030-01-01";g.EnsureGoals();T("saat geri alininca gorevler sifirlanir(suistimal)",g.S.daily.tasks.All(t=>t.claimed),"yeniden alinabilir");}
   { var g=New();g.StartProject(g.NewDraft());g.Active.focus.AddRange(new[]{1,1,1});for(int i=0;i<900;i++)g.Tick(.1f);g.Publish();for(int i=0;i<100;i++)g.Tick(.1f);var j=JsonUtility.ToJson(g.S);var h=new Game(Game.FromJson(j));T("kapaliyken satis surmez",h.S.cash==g.S.cash&&JsonUtility.ToJson(h.S)==j);
     var a=new Game(Game.FromJson(j));var b=new Game(Game.FromJson(j));for(int i=0;i<36000;i++)a.Tick(1/60f);for(int i=0;i<2000;i++)b.Tick(.3f);Console.WriteLine($"  60fps {a.S.cash:0.0} / 0.3sn adim {b.S.cash:0.0}");

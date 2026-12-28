@@ -1,11 +1,18 @@
 # Değişiklik Günlüğü
 
-## Yayınlanmadı — Hata düzeltmeleri
+## Yayınlanmadı — Oyun kapalıyken süren işler, hata düzeltmeleri
+### Eklendi
+- Kargo: fiyatı $1.000 ve üstü mağaza eşyası gerçek zamanla gelir ($250 başına 1 dk, en çok 30 dk). Oyun kapalıyken de ilerler; gelince bildirim çıkar ve eşya envantere düşer. Daha ucuz eşyalar (ilk masa, sandalye, bilgisayar dahil) hemen gelir. Para siparişte ödenir, sipariş kayıtta durur (`SaveData.orders`).
+- Saatlik iş (Goals penceresi): 1 saat sürer, oyun kapalıyken de biter, ücretini ($200 × seviye) oyuncu alır. Aynı anda tek iş.
+- Günlük görevler Goals penceresinde görünür (kural kodu vardı, ekranı yoktu) ve 5 tanedir: 2 kolay, 2 orta, 1 zor. Beşinin toplam ödülü eski üç göreviyle aynıdır.
+- Ayarlar `balance.json` içinde (`_realtime`). Kayıt sürümü v4 kaldı. Oyun satışları kapalıyken sürmez.
 ### Düzeltildi
 - Kasa eksideyken maliyeti 0 olan proje artık başlatılabilir (kira yüzünden kilitlenme).
 - Hata ve yayıncı (streamer) mektupları adı geçen oyuna işler (`Mail.projectId`); kimliği olmayan eski mektuplar eskisi gibi son çıkan oyuna işler. Kayıt sürümü v4 kaldı.
 - Envantere kaldırılan ücretsiz masa, sandalye ve bilgisayar oyun yeniden açılınca odaya geri dönmez; yalnız sahne ilk kez devralınırken yerleştirilir (`Furn3D.AdoptScene`).
 - Cihaz saati geri alınınca oda inşaatı en çok kendi süresi kadar sürer.
+- Cihaz saati geri alınınca günlük görev ödülleri ve günlük ödül hakkı yeniden açılmaz; saatlik iş de saat oynatılarak üst üste toplanamaz. Saati yanlışlıkla çok ileride kalmış oyuncunun kilidi bir saat oynayınca açılır.
+- 17 yeni test: `S25Tests` (Unity Test Runner'da henüz koşulmadı; .NET taklidiyle geçti).
 - 11 yeni test: `S24FixTests` (Unity Test Runner'da henüz koşulmadı; .NET taklidiyle geçti).
 
 ## v0.20.0 (Build 31) — 22.12.2026 — Telefon ve tablet

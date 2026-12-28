@@ -36,7 +36,7 @@ namespace IndieFounder.ThreeD.OS {
    ghostBar = UI.E(bottom, "rb-ghost");
    var gcol = UI.E(ghostBar, "rb-ghost-col"); ghostName = UI.L(gcol, "", "rb-sel-name"); FounderOS.Bold(ghostName); ghostWhy = UI.L(gcol, "", "rb-sel-why");
    Cmd(ghostBar, "ic_rotate-cw", () => Loc.T("Rotate", "Döndür"), () => F.RotateGhost(os.Host.Game));
-   place = Cmd(ghostBar, "ic_check", () => F.Ghost == FurniturePanel.GhostKind.Preview ? Loc.T("Buy & place", "Satın al ve yerleştir") : Loc.T("Place", "Yerleştir"), Place, "ifb--primary");
+   place = Cmd(ghostBar, "ic_check", () => F.Ghost == FurniturePanel.GhostKind.Preview ? FurnOps.DeliverySeconds(F.GhostDef) > 0 ? Loc.T("Order", "Sipariş ver") : Loc.T("Buy & place", "Satın al ve yerleştir") : Loc.T("Place", "Yerleştir"), Place, "ifb--primary");
    Cmd(ghostBar, "ic_x", () => Loc.T("Back", "Vazgeç"), () => F.EndGhost());
    inv = UI.E(bottom, "rb-inv");
   }

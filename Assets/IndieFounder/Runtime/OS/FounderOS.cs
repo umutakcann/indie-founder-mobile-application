@@ -51,6 +51,7 @@ namespace IndieFounder.ThreeD.OS {
    root.RegisterCallback<PointerDownEvent>(e => { if (Pressable(e.target as VisualElement) != null) Sfx.Click(); }, TrickleDown.TrickleDown);
    root.RegisterCallback<PointerOverEvent>(e => { var p = Pressable(e.target as VisualElement); if (p != null && p != hovered && !MobileLayout.Active && Time.unscaledTime - hoverAt > .06f) { hoverAt = Time.unscaledTime; Sfx.Hover(); } hovered = p; }, TrickleDown.TrickleDown);
    Game.OnAchievement = a => Sfx.Success();
+   Game.OnDelivered = n => { Sfx.Coin(); Toast(Loc.T("Delivered: ", "Kargon geldi: ") + n + Loc.T(" (Office → Inventory)", " (Ofis → Envanter)")); }; // S25: also for orders that arrived while the game was closed
    hud = UI.E(root, "hud"); hud.pickingMode = PickingMode.Ignore;
    BuildStudioCard(); BuildChips();
    left = UI.E(hud, "hud-left"); left.pickingMode = PickingMode.Ignore;
