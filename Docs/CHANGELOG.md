@@ -6,8 +6,10 @@
 - Saatlik iş (Goals penceresi): 1 saat sürer, oyun kapalıyken de biter, ücretini ($200 × seviye) oyuncu alır. Aynı anda tek iş.
 - Günlük görevler Goals penceresinde görünür (kural kodu vardı, ekranı yoktu) ve 5 tanedir: 2 kolay, 2 orta, 1 zor. Beşinin toplam ödülü eski üç göreviyle aynıdır.
 - Ayarlar `balance.json` içinde (`_realtime`). Kayıt sürümü v4 kaldı. Oyun satışları kapalıyken sürmez.
-- Projeler penceresi (oyun planı, geliştirme, odak seçimi, oyunlarım, istatistikler) Türkçe ve İngilizce. Dil değişince alt menü etiketleri ve açık pencerenin başlığı hemen yenilenir. Çeviri yalnız ekranda yapılır (`Loc.Name`, `Loc.WhyProject`); kurallar ve kayıt değişmedi. Öğretici ve bildirimler henüz İngilizce.
+- Projeler penceresi (oyun planı, geliştirme, odak seçimi, oyunlarım, istatistikler) Türkçe ve İngilizce. Dil değişince alt menü etiketleri ve açık pencerenin başlığı hemen yenilenir. Çeviri yalnız ekranda yapılır (`Loc.Name`, `Loc.WhyProject`); kurallar ve kayıt değişmedi. Bildirimler henüz İngilizce.
+- Öğretici Türkçe ve İngilizce (`TutorialText`). Düğmeleri elle yazılmış adla değil, ekrandaki adla anar; dil değişince açık kart hemen yenilenir, adım yeniden başlamaz. Kurucunun üstündeki iş balonu da iki dilli.
 ### Düzeltildi
+- Öğreticinin oyuna uymayan ipuçları: eski düğme adları (Talent, Shop, IDE), hayranların satışı artırdığı, Research'ün alt menüde olduğu ve yenilik açtığı, ilk oyunda odağı oyuncunun seçtiği yazıyordu.
 - Sahne = oyun: kanepe, sehpa, iki raf ve halının evi artık kod sabitinden değil, Play başında sahneden ölçülür (`SceneRules`). Scene'de değişen yer, dönüş veya boyut sonraki açılışta geçerli olur; sahne değişmediyse oyuncunun koyduğu yer kalır (`Placed3D.mark`). Kayıt sürümü v4 kaldı.
 - Sahne eşyası çakışınca envantere düşmez; yolundaki mağaza eşyası envantere gider. Sahnede silinen eşya görünmez engel bırakmaz. Oda büyüyünce sahne eşyası kendi hücresinde kalır (önceden kapat-aç sonrası duvarla kayıyor, kapladığı yer eskide kalıyordu).
 - Ücretsiz başlangıç masası sahneden düzenlenebilir: menü **Indie Founder 3D → Add Starter Desk Point**. Anlatım: `Docs/SAHNE_DUZENLEME_TR.md`.
@@ -16,6 +18,7 @@
 - Envantere kaldırılan ücretsiz masa, sandalye ve bilgisayar oyun yeniden açılınca odaya geri dönmez; yalnız sahne ilk kez devralınırken yerleştirilir (`Furn3D.AdoptScene`).
 - Cihaz saati geri alınınca oda inşaatı en çok kendi süresi kadar sürer.
 - Cihaz saati geri alınınca günlük görev ödülleri ve günlük ödül hakkı yeniden açılmaz; saatlik iş de saat oynatılarak üst üste toplanamaz. Saati yanlışlıkla çok ileride kalmış oyuncunun kilidi bir saat oynayınca açılır.
+- 28 yeni test: `S28TutorialTests` (Unity Test Runner'da henüz koşulmadı; .NET taklidiyle geçti).
 - 32 yeni test: `S27LocTests` (Unity Test Runner'da henüz koşulmadı; .NET taklidiyle geçti).
 - 21 yeni test: `S26SceneTests` (Unity Test Runner'da henüz koşulmadı; .NET taklidiyle geçti).
 - 17 yeni test: `S25Tests` (Unity Test Runner'da henüz koşulmadı; .NET taklidiyle geçti).

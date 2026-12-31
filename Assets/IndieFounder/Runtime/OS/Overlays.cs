@@ -218,21 +218,21 @@ namespace IndieFounder.ThreeD.OS {
  /// Funnel events: tut_step_start / tut_step_done / tut_skip (EventLog).</summary>
  public class Tutorial {
   public const int Done = 999; public static int StepCount => Steps.Length;
-  class Step { public string key, mood = "happy", line, hint, hl; public bool next; public Func<Game, FounderOS, bool> done; public Action<FounderOS> enter; }
-  readonly FounderOS os; readonly VisualElement parent; VisualElement card, lit, portrait; Label text, hint, counter, pill; Button nextBtn; int shown = -2;
-  // S14: the founder explains the whole game from scratch, in their own words (portrait mood per line)
+  class Step { public string key, mood = "happy", hl; public bool next; public Func<Game, FounderOS, bool> done; public Action<FounderOS> enter; }
+  readonly FounderOS os; readonly VisualElement parent; VisualElement card, lit, portrait; Label text, hint, counter, pill; Button nextBtn, skipBtn; int shown = -2; bool lang;
+  // S14: the founder explains the whole game from scratch, in their own words (portrait mood per line). S28: the words are in TutorialText (TR / EN)
   static readonly Step[] Steps = {
-   new Step { key = "garage", mood = "excited", line = "Okay! This is {company}. Let me show you how this works.", hint = "We make games, people buy them, the studio grows. That's it.", next = true, enter = o => o.Host.ZoomPunch(.7f) },
-   new Step { key = "stats", mood = "unsure", line = "Top right: cash, fans and team. Cash runs out. Fans don't.", hint = "Cash pays for games and gear. Fans buy what we ship next.", hl = "stats", next = true },
-   new Step { key = "code", mood = "happy", line = "Every game starts in Projects. Tap the code icon.", hint = "It's the second button on the bottom bar.", hl = "ide", done = (g, o) => o.IsOpen("ide") || g.Active != null || g.S.publishedGames > 0 },
-   new Step { key = "combo", mood = "excited", line = "Pick a topic and a genre. Some combos just click.", hint = "First game? Keep the defaults and press Start Development.", hl = "start", done = (g, o) => g.Active != null || g.S.publishedGames > 0 },
-   new Step { key = "work", mood = "happy", line = "Now I code. The bubble over my head shows how far I am.", hint = "When it says \"Your call!\", open the IDE and choose where I focus.", next = true },
-   new Step { key = "drag", mood = "happy", line = "While I work, take a closer look. Pinch or scroll to zoom.", hint = "Zoom in, then tap me to say hi.", enter = o => { o.Host.CameraMoved = false; o.Host.CharacterTapped = false; },
+   new Step { key = "garage", mood = "excited", next = true, enter = o => o.Host.ZoomPunch(.7f) },
+   new Step { key = "stats", mood = "unsure", hl = "stats", next = true },
+   new Step { key = "code", mood = "happy", hl = "ide", done = (g, o) => o.IsOpen("ide") || g.Active != null || g.S.publishedGames > 0 },
+   new Step { key = "combo", mood = "excited", hl = "start", done = (g, o) => g.Active != null || g.S.publishedGames > 0 },
+   new Step { key = "work", mood = "happy", next = true },
+   new Step { key = "drag", mood = "happy", enter = o => { o.Host.CameraMoved = false; o.Host.CharacterTapped = false; },
     done = (g, o) => g.CannotPublish() == null || g.S.publishedGames > 0 || (o.Host.CameraMoved && o.Host.CharacterTapped) },
-   new Step { key = "speed", mood = "unsure", line = "Too slow? Speed up time bottom right. Pause if you need a break.", hint = "1x, 2x, 3x. I code faster. I don't sleep more.", hl = "speed", next = true },
-   new Step { key = "ship", mood = "surprised", line = "It's done! Publish before I add 'one more feature'.", hint = "Press Publish. The score card explains the review.", hl = "publish", done = (g, o) => g.S.publishedGames > 0 },
-   new Step { key = "dock", mood = "happy", line = "Sales roll in for a while. Then we make the next one, bigger.", hint = "Talent hires help. Shop buys gear. Research unlocks new stuff.", hl = "dock", next = true },
-   new Step { key = "goals", mood = "excited", line = "Goals are top left. Clear them and this garage becomes a studio.", hint = "That's everything. Let's make hits!", hl = "goals", next = true },
+   new Step { key = "speed", mood = "unsure", hl = "speed", next = true },
+   new Step { key = "ship", mood = "surprised", hl = "publish", done = (g, o) => g.S.publishedGames > 0 },
+   new Step { key = "dock", mood = "happy", hl = "dock", next = true },
+   new Step { key = "goals", mood = "excited", hl = "goals", next = true },
   };
   public Tutorial(FounderOS os, VisualElement parent) { this.os = os; this.parent = parent; }
   public void Live(Game g) {
@@ -243,37 +243,43 @@ namespace IndieFounder.ThreeD.OS {
    if (st.done != null && st.done(g, os)) { Advance(g); return; }
    if (card == null) Build();
    card.style.display = DisplayStyle.Flex;
-   if (shown != i) {
-    shown = i; text.text = Fill(st.line, g); hint.text = Fill(st.hint ?? "", g); hint.style.display = string.IsNullOrEmpty(st.hint) ? DisplayStyle.None : DisplayStyle.Flex;
-    counter.text = (i + 1) + " / " + Steps.Length;
-    nextBtn.style.display = st.next ? DisplayStyle.Flex : DisplayStyle.None; nextBtn.text = i == Steps.Length - 1 ? "Let's go" : "Next";
+   bool isNew = shown != i;
+   if (isNew || lang != Loc.TR) Write(g, i); // S28: a language change rewrites the card only; the step itself does not start again
+   if (isNew) {
+    shown = i; nextBtn.style.display = st.next ? DisplayStyle.Flex : DisplayStyle.None;
     var face = Resources.Load<Texture2D>("FounderOS/Portraits/founder_" + st.mood); if (face != null) portrait.style.backgroundImage = new StyleBackground(face);
     st.enter?.Invoke(os); os.Voice("founder_" + st.key); EventLog.Log("tut_step_start", g.S, st.key);
    }
    Light(st.hl == null ? null : os.HighlightTarget(st.hl)); // re-resolved every frame: the target may appear (IDE opened) or move
    // S14: steady highlight, no blinking
   }
-  static string Fill(string s, Game g) => s.Replace("{company}", string.IsNullOrEmpty(g.S.companyName) ? "your studio" : g.S.companyName).Replace("{founder}", string.IsNullOrEmpty(g.S.look?.name) ? "your founder" : g.S.look.name);
+  void Write(Game g, int i) {
+   lang = Loc.TR; var t = TutorialText.Of(Steps[i].key);
+   text.text = Fill(t.Say, g); hint.text = Fill(t.Hint, g); hint.style.display = string.IsNullOrEmpty(t.Hint) ? DisplayStyle.None : DisplayStyle.Flex;
+   counter.text = (i + 1) + " / " + Steps.Length; pill.text = TutorialText.Pill(g.S.look?.name);
+   skipBtn.text = TutorialText.Skip; nextBtn.text = i == Steps.Length - 1 ? TutorialText.LetsGo : TutorialText.Next;
+  }
+  string Fill(string s, Game g) => TutorialText.Fill(s, g.S.companyName, g.S.look?.name, id => os.App(id).Title);
   void Build() {
    card = UI.E(parent, "mentor");
    var head = UI.E(card, "mentor-head");
    portrait = UI.E(head, "mentor-portrait tut-face");
-   var g0 = os.Host.Game; pill = UI.L(head, g0 != null && !string.IsNullOrEmpty(g0.S.look?.name) ? g0.S.look.name : "Founder", "mentor-pill tut-pill"); FounderOS.Bold(pill);
+   pill = UI.L(head, "", "mentor-pill tut-pill"); FounderOS.Bold(pill);
    UI.E(head, "grow");
    counter = UI.L(head, "", "mentor-count"); FounderOS.Mono(counter);
    text = UI.L(card, "", "mentor-text"); FounderOS.Bold(text);
    hint = UI.L(card, "", "mentor-hint");
    var row = UI.E(card, "mentor-row");
-   UI.B(row, "Skip tutorial", () => Skip(os.Host.Game), "btn btn--ghost btn--small");
+   skipBtn = UI.B(row, "", () => Skip(os.Host.Game), "btn btn--ghost btn--small");
    UI.E(row, "grow");
-   nextBtn = UI.B(row, "Next", () => Advance(os.Host.Game), "btn btn--cta");
+   nextBtn = UI.B(row, "", () => Advance(os.Host.Game), "btn btn--cta");
   }
   void Advance(Game g) {
    int i = g.S.tut3d; if (i >= 0 && i < Steps.Length) EventLog.Log("tut_step_done", g.S, Steps[i].key);
    g.S.tut3d++; if (g.S.tut3d >= Steps.Length) Finish(g); else Game.Save(g.S);
   }
   void Skip(Game g) { EventLog.Log("tut_skip", g.S, g.S.tut3d >= 0 && g.S.tut3d < Steps.Length ? Steps[g.S.tut3d].key : "?"); Finish(g); }
-  void Finish(Game g) { g.S.tut3d = Done; Game.Save(g.S); Hide(); os.Toast("Tutorial complete — the studio is yours."); }
+  void Finish(Game g) { g.S.tut3d = Done; Game.Save(g.S); Hide(); os.Toast(TutorialText.Complete); }
   void Light(VisualElement e) { if (lit == e) return; if (lit != null) { lit.RemoveFromClassList("tut-hl"); lit.RemoveFromClassList("tut-hl--on"); } lit = e; lit?.AddToClassList("tut-hl"); }
   public void Hide() { Light(null); if (card != null) { card.RemoveFromHierarchy(); card = null; } shown = -2; }
  }
@@ -451,7 +457,7 @@ namespace IndieFounder.ThreeD.OS {
    work.style.display = a != null ? DisplayStyle.Flex : DisplayStyle.None;
    if (a != null) {
     int pending = Flavor.PendingPhase(a);
-    workText.text = ready ? "Ready!" : pending >= 0 ? "Your call!" : Calc.Phase(a) + "..."; workPct.text = Mathf.FloorToInt(a.developmentProgress * 100) + "%";
+    workText.text = ready ? Loc.T("Ready!", "Hazır!") : pending >= 0 ? Loc.YourCall : Loc.Name(Calc.Phase(a)) + "..."; workPct.text = Mathf.FloorToInt(a.developmentProgress * 100) + "%";
     workFill.style.width = Length.Percent(Mathf.Clamp01(a.developmentProgress) * 100); work.EnableInClassList("bubble--ready", ready || pending >= 0);
     // S10b: a toast once per phase decision, and the founder thinking out loud while the work runs
     string key = a.projectId + ":" + pending;

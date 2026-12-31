@@ -11,6 +11,12 @@ namespace IndieFounder.ThreeD {
   }
   public static event System.Action Changed;
   public static string T(string en, string tr) => TR ? tr : en;
+  // ---- S28 button names that are quoted on a second screen (the tutorial): one source, so the quote always matches the button.
+  public static string StartDev => T("Start Development", "Geliştirmeye Başla");
+  public static string PublishGame => T("Publish Game", "Oyunu Yayınla");
+  public static string More => T("More", "Daha Fazla");
+  /// <summary>The bubble over the founder's head when a phase waits for the player's choice.</summary>
+  public static string YourCall => T("Your call!", "Sıra sende!");
   static readonly string[] CatTR = { "Bilgisayarlar", "Masalar", "Sandalyeler", "Mobilya", "Dekor", "Aydınlatma", "Teknoloji", "Duvar Eşyaları", "Premium" };
   static readonly string[] TierTR = { "Sıradan", "Nadir", "Epik", "Efsanevi" };
   public static string Cat(int i) => TR ? CatTR[i] : ShopCat.Names[i];

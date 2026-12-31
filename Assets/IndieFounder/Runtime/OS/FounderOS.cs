@@ -136,9 +136,9 @@ namespace IndieFounder.ThreeD.OS {
     icons[a.Id] = b; b.tooltip = a.Title; var id = a.Id; b.RegisterCallback<ClickEvent>(_ => Toggle(id)); dockTexts.Add((b, l, () => a.Title));
    }
    // S19: 7th tab "More" holds Research, Marketing, Expansion, Inbox, Company and Settings
-   var mb = UI.E(dock, "dock-app"); Ico(mb, "ic_ellipsis", "dock-app-ico"); var ml = UI.L(mb, Loc.T("More", "Daha Fazla"), "dock-app-label"); Bold(ml); ml.pickingMode = PickingMode.Ignore;
-   var mdot = UI.E(mb, "dock-dot"); mdot.pickingMode = PickingMode.Ignore; mdot.style.display = DisplayStyle.None; moreDot = mdot; mb.tooltip = Loc.T("More", "Daha Fazla"); icons["more"] = mb;
-   mb.RegisterCallback<ClickEvent>(_ => { if (Host.Game != null) ToggleMore(); }); dockTexts.Add((mb, ml, () => Loc.T("More", "Daha Fazla")));
+   var mb = UI.E(dock, "dock-app"); Ico(mb, "ic_ellipsis", "dock-app-ico"); var ml = UI.L(mb, Loc.More, "dock-app-label"); Bold(ml); ml.pickingMode = PickingMode.Ignore;
+   var mdot = UI.E(mb, "dock-dot"); mdot.pickingMode = PickingMode.Ignore; mdot.style.display = DisplayStyle.None; moreDot = mdot; mb.tooltip = Loc.More; icons["more"] = mb;
+   mb.RegisterCallback<ClickEvent>(_ => { if (Host.Game != null) ToggleMore(); }); dockTexts.Add((mb, ml, () => Loc.More));
    Loc.Changed -= RefreshTitles; Loc.Changed += RefreshTitles; // static event: removed again in OnDestroy
   }
   readonly List<(VisualElement b, Label l, Func<string> text)> dockTexts = new List<(VisualElement, Label, Func<string>)>();
@@ -176,7 +176,7 @@ namespace IndieFounder.ThreeD.OS {
   void ToggleMore() {
    if (more != null) { more.RemoveFromHierarchy(); more = null; return; }
    more = UI.E(root, "more-sheet");
-   var h = UI.L(more, Loc.T("More", "Daha Fazla"), "more-title"); Black(h);
+   var h = UI.L(more, Loc.More, "more-title"); Black(h);
    var grid = UI.E(more, "more-grid");
    foreach (var id in MoreIds) {
     var a = App(id); if (a == null) continue; var it = UI.E(grid, "more-item"); var ic = UI.E(it, "more-ico"); ic.style.backgroundColor = a.Color; Ico(ic, a.Icon, "more-ico-img", Color.white);

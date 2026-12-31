@@ -119,7 +119,7 @@ namespace IndieFounder.ThreeD.OS {
    Binders.Add(() => { int r = Balance.Repeats(g.S, d.genreId, d.topicId); fat.style.display = g.S.publishedGames == 0 ? DisplayStyle.None : DisplayStyle.Flex; fat.EnableInClassList("ide-fatigue--bad", r > 0); });
    var why = L(right, "", "ide-why warn"); Bind(why, () => Loc.WhyProject(g.CannotStartProject(d)) ?? "");
    Binders.Add(() => why.style.display = g.CannotStartProject(d) != null ? DisplayStyle.Flex : DisplayStyle.None);
-   StartBtn = Cta(right, "ic_play", Loc.T("Start Development", "Geliştirmeye Başla"), () => { if (g.StartProject(d)) { Save(g); draft = null; Os.Refresh(Id); } }, "cta-btn--big");
+   StartBtn = Cta(right, "ic_play", Loc.StartDev, () => { if (g.StartProject(d)) { Save(g); draft = null; Os.Refresh(Id); } }, "cta-btn--big");
    BindEnabled(StartBtn, () => g.CannotStartProject(d) == null);
   }
   void Stat(VisualElement p, string icon, Color? tint, string label, Func<string> v) {
@@ -170,7 +170,7 @@ namespace IndieFounder.ThreeD.OS {
    L(code, "local world = Grid(" + (8 + p.genreId * 2) + ", " + (8 + p.topicId * 2) + ")", "mono");
    L(code, "world:spawn(\"" + D.Topics[p.topicId].name.ToLowerInvariant() + "\")", "mono");
    var cursor = L(code, "", "mono"); Bind(cursor, () => "player:update(dt)" + ((int)(Time.unscaledTime * 2) % 2 == 0 ? " |" : ""));
-   PublishBtn = Cta(main, "ic_play", Loc.T("Publish Game", "Oyunu Yayınla"), () => { if (g.Publish()) Save(g); }, "cta-btn--big");
+   PublishBtn = Cta(main, "ic_play", Loc.PublishGame, () => { if (g.Publish()) Save(g); }, "cta-btn--big");
    BindEnabled(PublishBtn, () => g.CannotPublish() == null);
   }
 
